@@ -4,7 +4,7 @@ use intmap::IntKey;
 use std::{
     fmt::Display,
     hash::Hash,
-    ops::{Index, IndexMut},
+    ops::{Index, IndexMut, Range},
 };
 
 /// In an AutomatonSemantics, a state is an AutomatonState. A transition is a TransitionIndex,
@@ -21,7 +21,7 @@ pub trait AutomatonSemantics {
 
     /// Returns the states in the execution semantics of the automaton.
     /// May be larger than the states -in- the automaton.
-    fn states(&self) -> impl Iterator<Item = AutomatonState>;
+    fn states(&self) -> AutomatonStateIterator;
 
     /// Returns whether a state in the execution semantics of the automaton is a final state.
     fn is_state_final(&self, state: AutomatonState) -> bool;
@@ -33,13 +33,15 @@ pub trait AutomatonSemantics {
     /// If the automaton is stochastic, then each returned transition has a non-zero weight.
     fn transitions(
         &self,
-    ) -> impl Iterator<
-        Item = (
-            TransitionIndex,
-            AutomatonState,
-            AutomatonState,
-            Option<Activity>,
-        ),
+    ) -> Box<
+        dyn Iterator<
+                Item = (
+                    TransitionIndex,
+                    AutomatonState,
+                    AutomatonState,
+                    Option<Activity>,
+                ),
+            > + '_,
     >;
 
     /// Returns the outgoing transitions of a state in the execution semantics of the automaton.
@@ -120,6 +122,16 @@ macro_rules! a {
     ($u:expr) => {
         $crate::AutomatonState::of($u)
     };
+}
+
+pub struct AutomatonStateIterator(pub(crate) Range<usize>);
+
+impl Iterator for AutomatonStateIterator {
+    type Item = AutomatonState;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.0.next().map(AutomatonState::of)
+    }
 }
 
 #[cfg(test)]

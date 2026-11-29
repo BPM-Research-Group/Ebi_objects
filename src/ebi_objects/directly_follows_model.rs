@@ -1,6 +1,7 @@
 use crate::{
-    Activity, ActivityKey, ActivityKeyTranslator, AutomatonSemantics, AutomatonState, Exportable,
-    Graphable, HasActivityKey, Importable, Infoable, TranslateActivityKey,
+    Activity, ActivityKey, ActivityKeyTranslator, AutomatonSemantics, AutomatonState,
+    AutomatonStateIterator, Exportable, Graphable, HasActivityKey, Importable, Infoable,
+    TranslateActivityKey,
     constants::ebi_object::EbiObject,
     ebi_objects::labelled_petri_net::TransitionIndex,
     line_reader::LineReader,
@@ -428,8 +429,8 @@ impl AutomatonSemantics for DirectlyFollowsModel {
         self.node_2_activity.len() + 2
     }
 
-    fn states(&self) -> impl Iterator<Item = AutomatonState> {
-        (0..self.number_of_states()).map(AutomatonState::of)
+    fn states(&self) -> AutomatonStateIterator {
+        AutomatonStateIterator(0..self.number_of_states())
     }
 
     fn is_state_final(&self, state: AutomatonState) -> bool {
@@ -438,13 +439,15 @@ impl AutomatonSemantics for DirectlyFollowsModel {
 
     fn transitions(
         &self,
-    ) -> impl Iterator<
-        Item = (
-            TransitionIndex,
-            AutomatonState,
-            AutomatonState,
-            Option<Activity>,
-        ),
+    ) -> Box<
+        dyn Iterator<
+                Item = (
+                    TransitionIndex,
+                    AutomatonState,
+                    AutomatonState,
+                    Option<Activity>,
+                ),
+            > + '_,
     > {
         //model transitions
         let it1 = self
@@ -488,7 +491,7 @@ impl AutomatonSemantics for DirectlyFollowsModel {
                 )
             });
 
-        it1.chain(it2).chain(it3)
+        Box::new(it1.chain(it2).chain(it3))
     }
 
     fn outgoing_transitions(&self, state: AutomatonState) -> Vec<TransitionIndex> {
