@@ -33,27 +33,15 @@ pub struct StochasticDeterministicFiniteAutomaton {
 }
 
 impl Default for StochasticDeterministicFiniteAutomaton {
-    /**
-     * Creates a new SDFA with an initial state. That is, it will have the stochastic language with the empty trace.
-     */
+    /// Creates a new SDFA with an initial state. That is, it will have the stochastic language with the empty trace.
     fn default() -> Self {
-        Self {
-            activity_key: ActivityKey::default(),
-            initial_state: Some(AutomatonState::zero()),
-            sources: vec![],
-            targets: vec![],
-            activities: vec![],
-            probabilities: vec![],
-            terminating_probabilities: vec![Fraction::one()],
-        }
+        Self::new_with_activity_key(ActivityKey::default())
     }
 }
 
 impl StochasticDeterministicFiniteAutomaton {
-    /**
-     * Creates a new SDFA with the empty language.
-     */
-    pub fn new_empty() -> Self {
+    /// Creates a new SDFA with the empty language.
+    pub fn new_empty_language() -> Self {
         Self {
             activity_key: ActivityKey::default(),
             initial_state: None,
@@ -62,6 +50,19 @@ impl StochasticDeterministicFiniteAutomaton {
             activities: vec![],
             probabilities: vec![],
             terminating_probabilities: vec![],
+        }
+    }
+
+    /// Creates a new SDFA with an initial state. That is, it will have the stochastic language with the empty trace.
+    pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
+        Self {
+            activity_key,
+            initial_state: Some(AutomatonState::zero()),
+            sources: vec![],
+            targets: vec![],
+            activities: vec![],
+            probabilities: vec![],
+            terminating_probabilities: vec![Fraction::one()],
         }
     }
 
@@ -263,8 +264,8 @@ impl TranslateActivityKey for StochasticDeterministicFiniteAutomaton {
                 .into_iter()
                 .zip(probabilities.into_iter().zip(activities)),
         ) {
-            let activity = translator.translate_activity(&activity);
-            let (_, from) = self.binary_search(source, self.activity_key.activity_to_id(activity));
+            let activity = translator.translate_activity(activity);
+            let (_, from) = self.binary_search(source, to_activity_key.activity_to_id(activity));
 
             self.sources.insert(from, source);
             self.targets.insert(from, target);

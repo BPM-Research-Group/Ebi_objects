@@ -59,7 +59,7 @@ impl From<FiniteStochasticLanguage> for StochasticDeterministicFiniteAutomaton {
 
 impl From<DirectlyFollowsGraph> for StochasticDeterministicFiniteAutomaton {
     fn from(value: DirectlyFollowsGraph) -> Self {
-        let mut result = Self::default();
+        let mut result = Self::new_with_activity_key(value.activity_key().clone());
         let initial_state = 0;
 
         //add states
@@ -78,7 +78,7 @@ impl From<DirectlyFollowsGraph> for StochasticDeterministicFiniteAutomaton {
                     .add_transition(
                         AutomatonState::of(initial_state),
                         activity,
-                        AutomatonState::of(activity.id + 1),
+                        AutomatonState::of(value.activity_key().activity_to_id(activity) + 1),
                         weight / &sum_of_start_activities,
                     )
                     .unwrap(); //by construction, outgoing probability cannot become lower than 0
@@ -115,10 +115,14 @@ impl From<DirectlyFollowsGraph> for StochasticDeterministicFiniteAutomaton {
                         if value.weights[i].is_positive() {
                             result
                                 .add_transition(
-                                    AutomatonState::of(activity.id + 1),
+                                    AutomatonState::of(
+                                        value.activity_key().activity_to_id(activity) + 1,
+                                    ),
                                     value.state_2_activity[value.targets[i].0],
                                     AutomatonState::of(
-                                        value.state_2_activity[value.targets[i].0].id + 1,
+                                        value.activity_key().activity_to_id(
+                                            value.state_2_activity[value.targets[i].0],
+                                        ) + 1,
                                     ),
                                     &value.weights[i] / &sum,
                                 )
@@ -131,8 +135,6 @@ impl From<DirectlyFollowsGraph> for StochasticDeterministicFiniteAutomaton {
                 }
             }
         }
-
-        result.activity_key = value.activity_key;
 
         result
     }

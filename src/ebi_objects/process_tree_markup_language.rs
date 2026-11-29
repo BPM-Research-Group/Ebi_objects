@@ -386,9 +386,7 @@ impl Exportable for ProcessTreeMarkupLanguage {
                     f,
                     "<manualTask id=\"{}\" name=\"{}\"/>",
                     node_id,
-                    quick_xml::escape::escape(
-                        self.tree.activity_key().deprocess_activity(activity)
-                    )
+                    quick_xml::escape::escape(self.tree.activity_key().activity_to_label(activity))
                 )?,
                 TreeNode::Operator(TreeOperator::Loop, 1) => {
                     //special case: loop with 1 child gets a second "redo tau child and a third "exit" tau child

@@ -52,7 +52,7 @@ impl From<StochasticDeterministicFiniteAutomaton> for StochasticLabelledPetriNet
                     .zip(value.activities.iter().zip(value.probabilities.iter())),
             ) {
                 //add transition
-                let lpn_activity = translator.translate_activity(activity);
+                let lpn_activity = translator.translate_activity(*activity);
                 let lpn_transition = result.add_transition(Some(lpn_activity));
                 let source_place = state2place[*source];
                 let target_place = state2place[*target];
@@ -129,7 +129,7 @@ impl From<StochasticDirectlyFollowsModel> for StochasticLabelledPetriNet {
             if weight.is_positive() {
                 let from_place = node2place[source_node];
                 let to_place = node2place[target_node];
-                let activity = translator.translate_activity(&value.node_2_activity[target_node]);
+                let activity = translator.translate_activity(value.node_2_activity[target_node]);
                 let transition = result.add_transition(Some(activity), weight);
 
                 result
@@ -146,7 +146,7 @@ impl From<StochasticDirectlyFollowsModel> for StochasticLabelledPetriNet {
          */
         for (node, weight) in value.start_node_weights.into_iter().enumerate() {
             if weight.is_positive() {
-                let activity = translator.translate_activity(&value.node_2_activity[node]);
+                let activity = translator.translate_activity(value.node_2_activity[node]);
                 let transition = result.add_transition(Some(activity), weight);
                 result
                     .add_place_transition_arc(source, transition, 1)

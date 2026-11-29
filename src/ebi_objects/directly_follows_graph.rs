@@ -33,19 +33,35 @@ use std::{
 #[derive(ActivityKey, Clone, Debug)]
 pub struct DirectlyFollowsGraph {
     pub activity_key: ActivityKey,
-    pub state_2_activity: Vec<Activity>, //invariant: each activity appears only once
-    pub activity_2_state: IntMap<Activity, AutomatonState>, //invariant: each activity appears only once
+
+    /// Invariant: each activity appears only once.
+    pub state_2_activity: Vec<Activity>,
+
+    /// Invariant: each activity appears only once
+    pub activity_2_state: IntMap<Activity, AutomatonState>,
+
     pub empty_traces_weight: Fraction,
-    pub sources: Vec<AutomatonState>, //edge -> source of edge
-    pub targets: Vec<AutomatonState>, //edge -> target of edge
-    pub weights: Vec<Fraction>,       //edge -> how often observed
-    pub start_states: IntMap<AutomatonState, Fraction>, //state -> how often observed
-    pub end_states: IntMap<AutomatonState, Fraction>, //state -> how often observed
+
+    /// edge -> source of edge. Edges are sorted by and unique for (source, target).
+    pub sources: Vec<AutomatonState>,
+
+    /// edge -> target of edge. Edges are sorted by and unique for (source, target).
+    pub targets: Vec<AutomatonState>,
+
+    /// edge -> how often observed. Edges are sorted by and unique for (source, target).
+    pub weights: Vec<Fraction>,
+
+    /// state -> how often observed as a start state
+    pub start_states: IntMap<AutomatonState, Fraction>,
+
+    /// state -> how often observed as an end state
+    pub end_states: IntMap<AutomatonState, Fraction>,
+
     zero: Fraction,
 }
 
 impl DirectlyFollowsGraph {
-    pub fn new(activity_key: ActivityKey) -> Self {
+    pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
             empty_traces_weight: Fraction::zero(),
             activity_key,
@@ -453,7 +469,7 @@ impl Importable for DirectlyFollowsGraph {
     {
         let json: Value = serde_json::from_reader(reader)?;
 
-        let mut result = DirectlyFollowsGraph::new(ActivityKey::default());
+        let mut result = DirectlyFollowsGraph::new_with_activity_key(ActivityKey::default());
 
         let activities = json::read_field_object(&json, "activities")
             .with_context(|| "reading field `activities`".to_string())?;
@@ -623,18 +639,15 @@ impl TranslateActivityKey for DirectlyFollowsGraph {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
-        let mut new_node_2_activity = Vec::with_capacity(self.state_2_activity.len());
-        let mut new_activity_2_node = IntMap::with_capacity(self.state_2_activity.len());
+        println!("before {:?}", self.state_2_activity);
+        translator.translate_trace_mut(&mut self.state_2_activity);
+        println!("after  {:?}", self.state_2_activity);
 
-        for old_activity in self.state_2_activity.iter() {
-            let new_activity = translator.translate_activity(old_activity);
-            let new_state = AutomatonState::of(new_node_2_activity.len());
-            new_node_2_activity.push(new_activity);
-            new_activity_2_node.insert(new_activity, new_state);
+        self.activity_2_state.clear();
+        for (state, activity) in self.state_2_activity.iter().enumerate() {
+            self.activity_2_state
+                .insert(*activity, AutomatonState(state));
         }
-
-        std::mem::swap(&mut self.state_2_activity, &mut new_node_2_activity);
-        std::mem::swap(&mut self.activity_2_state, &mut new_activity_2_node);
 
         self.activity_key = to_activity_key.clone();
     }
@@ -643,11 +656,7 @@ impl TranslateActivityKey for DirectlyFollowsGraph {
 impl Infoable for DirectlyFollowsGraph {
     fn info(&self, f: &mut impl std::io::Write) -> Result<()> {
         writeln!(f, "Number of edges\t\t\t{}", self.sources.len())?;
-        writeln!(
-            f,
-            "Number of activities\t\t{}",
-            self.activity_key.activity2name.len()
-        )?;
+        writeln!(f, "Number of activities\t\t{}", self.activity_key.len())?;
         writeln!(f, "Number of start activities\t{}", self.start_states.len())?;
         writeln!(f, "Number of end activities\t{}", self.end_states.len())?;
 
@@ -668,9 +677,8 @@ impl Display for DirectlyFollowsGraph {
         let activities = Value::Object(
             self.activity_key
                 .activities()
-                .iter()
                 .filter_map(|activity| {
-                    let cardinality = self.activity_cardinality(**activity);
+                    let cardinality = self.activity_cardinality(*activity);
                     if cardinality.is_positive() {
                         Some(
                             (self.activity_key.activity_to_label(activity).to_string(), {
@@ -771,9 +779,9 @@ impl Graphable for DirectlyFollowsGraph {
 
         //nodes
         let mut nodes = vec![sink; self.activity_key.len()];
-        for activity in &self.activity_key.activities() {
+        for activity in self.activity_key.activities() {
             let id = self.activity_key.activity_to_id(*activity);
-            let cardinality = self.activity_cardinality(**activity);
+            let cardinality = self.activity_cardinality(*activity);
             if cardinality.is_positive() {
                 nodes[id] = graphable::create_transition(
                     &mut graph,
@@ -979,14 +987,14 @@ impl AutomatonSemantics for DirectlyFollowsGraph {
 
     fn transition_2_activity(&self, transition: TransitionIndex) -> Option<Activity> {
         if transition == self.sources.len() {
-            //end
+            //end transition
             None
         } else if transition < self.sources.len() {
             //edge
             let node = transition;
             Some(self.state_2_activity[self.targets[node].0])
         } else if transition < self.sources.len() + 1 + self.state_2_activity.len() {
-            //start
+            //start transition
             let node = transition - (self.sources.len() + 1);
             Some(self.state_2_activity[node])
         } else {

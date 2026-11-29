@@ -49,8 +49,8 @@ impl TranslateActivityKey for Executions {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
         self.executions.iter_mut().for_each(|execution| {
-            if let Some(activity) = execution.activity {
-                translator.translate_activity(&activity);
+            if let Some(mut activity) = execution.activity {
+                translator.translate_activity_mut(&mut activity);
             }
         });
 
@@ -359,7 +359,7 @@ impl Execution {
         json_execution.insert(
             JSON_KEY_ACTIVITY.to_string(),
             if let Some(activity) = self.activity {
-                Value::String(activity_key.deprocess_activity(&activity).to_string())
+                Value::String(activity_key.activity_to_label(&activity).to_string())
             } else {
                 Value::Null
             },
@@ -408,7 +408,7 @@ impl Execution {
         json_execution.insert(
             JSON_KEY_RESOURCE.to_string(),
             if let Some(resource) = self.resource {
-                Value::String(resource_key.deprocess_activity(&resource).to_string())
+                Value::String(resource_key.activity_to_label(&resource).to_string())
             } else {
                 Value::Null
             },

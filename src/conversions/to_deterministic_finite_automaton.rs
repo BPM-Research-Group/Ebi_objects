@@ -222,7 +222,7 @@ impl From<ProcessTree> for DeterministicFiniteAutomaton {
                             if let Some(activity) = get_transition_activity(&tree, transition) {
                                 //labelled activity: insert into resulting map
                                 activity2markings
-                                    .entry(translator.translate_activity(&activity))
+                                    .entry(translator.translate_activity(activity))
                                     .or_insert_with(BTreeSet::new)
                                     .insert(target_marking);
                             } else {
@@ -317,7 +317,7 @@ impl From<StochasticNondeterministicFiniteAutomaton> for DeterministicFiniteAuto
                             if let Some(activity) = label {
                                 //labelled activity: insert into resulting map
                                 activity2markings
-                                    .entry(translator.translate_activity(activity))
+                                    .entry(translator.translate_activity(*activity))
                                     .or_insert_with(BTreeSet::new)
                                     .insert(*target_marking);
                             } else {

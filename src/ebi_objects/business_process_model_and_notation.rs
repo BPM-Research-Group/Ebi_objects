@@ -174,22 +174,22 @@ impl Graphable for BusinessProcessModelAndNotation {
                 BPMNElement::EventBasedGateway { .. } => create_gateway(&mut graph, "e"),
                 BPMNElement::Task(BPMNTask { activity, .. }) => create_transition(
                     &mut graph,
-                    self.activity_key().deprocess_activity(activity),
+                    self.activity_key().activity_to_label(activity),
                     "",
                 ),
                 BPMNElement::ReceiveTask(BPMNReceiveTask { activity, .. }) => create_transition(
                     &mut graph,
-                    self.activity_key().deprocess_activity(activity),
+                    self.activity_key().activity_to_label(activity),
                     "rt",
                 ),
                 BPMNElement::ManualTask(BPMNManualTask { activity, .. }) => create_transition(
                     &mut graph,
-                    self.activity_key().deprocess_activity(activity),
+                    self.activity_key().activity_to_label(activity),
                     "mt",
                 ),
                 BPMNElement::UserTask(BPMNUserTask { activity, .. }) => create_transition(
                     &mut graph,
-                    self.activity_key().deprocess_activity(activity),
+                    self.activity_key().activity_to_label(activity),
                     "rt",
                 ),
                 BPMNElement::TimerIntermediateCatchEvent(_) => create_place(&mut graph, "tic"),

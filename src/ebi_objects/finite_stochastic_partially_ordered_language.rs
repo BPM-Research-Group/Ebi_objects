@@ -300,8 +300,8 @@ impl TranslateActivityKey for FiniteStochasticPartiallyOrderedLanguage {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
         self.traces.iter_mut().for_each(|trace| {
-            trace.event_2_activity.iter_mut().for_each(|activity| {
-                *activity = translator.translate_activity(activity);
+            trace.event_2_activity.iter_mut().for_each(|mut activity| {
+                translator.translate_activity_mut(&mut activity);
             })
         });
 
@@ -367,7 +367,7 @@ impl PartiallyOrderedTrace {
             .event_2_activity
             .iter()
             .map(|activity| {
-                let label = activity_key.deprocess_activity(activity);
+                let label = activity_key.activity_to_label(activity);
                 create_transition(graph, label, "")
             })
             .collect::<Vec<_>>();

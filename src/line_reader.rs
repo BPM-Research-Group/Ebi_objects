@@ -204,7 +204,7 @@ impl<'a> LineReader<'a> {
         activity: &Activity,
         activity_key: &ActivityKey,
     ) -> fmt::Result {
-        let label = activity_key.deprocess_activity(activity);
+        let label = activity_key.activity_to_label(activity);
         if !label.contains("\n") {
             if label.starts_with("$") {
                 writeln!(f, "${}", label)

@@ -317,9 +317,7 @@ impl Exportable for StochasticDirectlyFollowsModel {
 impl TranslateActivityKey for StochasticDirectlyFollowsModel {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
-        self.node_2_activity
-            .iter_mut()
-            .for_each(|activity| *activity = translator.translate_activity(activity));
+        translator.translate_trace_mut(&mut self.node_2_activity);
         self.activity_key = to_activity_key.clone();
     }
 }
@@ -449,11 +447,7 @@ impl Graphable for StochasticDirectlyFollowsModel {
 impl Infoable for StochasticDirectlyFollowsModel {
     fn info(&self, f: &mut impl std::io::Write) -> Result<()> {
         writeln!(f, "Number of transitions\t{}", self.node_2_activity.len())?;
-        writeln!(
-            f,
-            "Number of activities\t{}",
-            self.activity_key.activity2name.len()
-        )?;
+        writeln!(f, "Number of activities\t{}", self.activity_key.len())?;
         writeln!(f, "Number of nodes\t\t{}", self.node_2_activity.len())?;
         writeln!(f, "Number of edges\t\t{}", self.sources.len())?;
         writeln!(

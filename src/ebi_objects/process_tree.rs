@@ -91,7 +91,7 @@ impl ProcessTree {
         match self.tree[node] {
             TreeNode::Tau => "tau".to_string(),
             TreeNode::Activity(activity) => {
-                let label = self.activity_key.deprocess_activity(&activity);
+                let label = self.activity_key.activity_to_label(&activity);
                 format!("activity {} {}", label.len(), label)
             }
             TreeNode::Operator(TreeOperator::Concurrent, _)
@@ -377,8 +377,8 @@ macro_rules! tree {
                 let translator =
                     $crate::ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
                 self.tree.iter_mut().for_each(|node| {
-                    if let $crate::TreeNode::Activity(a) = node {
-                        *a = translator.translate_activity(&a)
+                    if let &mut $crate::TreeNode::Activity(mut activity) = node {
+                        translator.translate_activity_mut(&mut activity)
                     }
                 });
                 self.activity_key = to_activity_key.clone();
@@ -2057,12 +2057,12 @@ mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, td).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, td).unwrap()),
             "d"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, te).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, te).unwrap()),
             "e"
         );
         assert!(get_transition_activity(&tree, ttau).is_none());

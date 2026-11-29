@@ -39,8 +39,14 @@ pub struct StochasticNondeterministicFiniteAutomaton {
 impl Default for StochasticNondeterministicFiniteAutomaton {
     /// Create an empty SNFA with a single initial / final state
     fn default() -> Self {
+        Self::new_with_activity_key(ActivityKey::default())
+    }
+}
+
+impl StochasticNondeterministicFiniteAutomaton {
+    pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
-            activity_key: ActivityKey::default(),
+            activity_key: activity_key,
             initial_state: Some(AutomatonState::zero()),
             sources: vec![],
             targets: vec![],
@@ -49,9 +55,7 @@ impl Default for StochasticNondeterministicFiniteAutomaton {
             termination_probabilities: vec![Fraction::one()],
         }
     }
-}
 
-impl StochasticNondeterministicFiniteAutomaton {
     pub fn set_initial_state(&mut self, state: Option<AutomatonState>) {
         if let Some(state) = state {
             self.ensure_states(state);
@@ -205,7 +209,7 @@ impl StochasticNondeterministicFiniteAutomaton {
 
     pub fn label_to_id(&self, label: Option<Activity>) -> usize {
         if let Some(activity) = label {
-            1 + activity.id
+            1 + self.activity_key().activity_to_id(activity)
         } else {
             0
         }
@@ -340,7 +344,7 @@ impl TranslateActivityKey for StochasticNondeterministicFiniteAutomaton {
                 .into_iter()
                 .zip(probabilities.into_iter().zip(activities)),
         ) {
-            let activity = activity.map(|activity| translator.translate_activity(&activity));
+            let activity = activity.map(|activity| translator.translate_activity(activity));
             let (_, from) = self.binary_search(source, self.label_to_id(activity), target);
 
             self.sources.insert(from, source);

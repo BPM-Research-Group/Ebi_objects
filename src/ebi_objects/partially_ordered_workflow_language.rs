@@ -730,7 +730,7 @@ impl TranslateActivityKey for PartiallyOrderedWorkflowLanguage {
                 ..
             } = node
             {
-                *activity = translator.translate_activity(activity);
+                translator.translate_activity_mut(activity);
             }
         }
         self.activity_key = to_activity_key.clone();
@@ -911,7 +911,7 @@ impl PowlNode {
                 result.insert(
                     "label".to_string(),
                     if let Some(activity) = activity {
-                        json!(powl.activity_key.deprocess_activity(activity))
+                        json!(powl.activity_key.activity_to_label(activity))
                     } else {
                         Value::Null
                     },
@@ -935,21 +935,21 @@ impl PowlNode {
                     if let Some(lifecycle) = lifecycle {
                         attributes.insert(
                             "lifecycle".to_string(),
-                            json!(&powl.keys.lifecycle_key.deprocess_activity(lifecycle)),
+                            json!(&powl.keys.lifecycle_key.activity_to_label(lifecycle)),
                         );
                     }
 
                     if let Some(resource) = resource {
                         attributes.insert(
                             "resource".to_string(),
-                            json!(&powl.keys.resource_key.deprocess_activity(resource)),
+                            json!(&powl.keys.resource_key.activity_to_label(resource)),
                         );
                     }
 
                     if let Some(role) = role {
                         attributes.insert(
                             "role".to_string(),
-                            json!(&powl.keys.role_key.deprocess_activity(role)),
+                            json!(&powl.keys.role_key.activity_to_label(role)),
                         );
                     }
 

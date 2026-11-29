@@ -216,8 +216,8 @@ impl TranslateActivityKey for StochasticLabelledPetriNet {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
         self.labels.iter_mut().for_each(|activity| {
-            if let Some(a) = activity {
-                *a = translator.translate_activity(a)
+            if let Some(activity) = activity {
+                translator.translate_activity_mut(activity)
             }
         });
         self.activity_key = to_activity_key.clone();

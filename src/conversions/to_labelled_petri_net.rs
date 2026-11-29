@@ -70,7 +70,7 @@ macro_rules! tree {
                     }
                     TreeNode::Activity(activity) => {
                         let transition =
-                            net.add_transition(Some(translator.translate_activity(&activity)));
+                            net.add_transition(Some(translator.translate_activity(activity)));
                         net.add_place_transition_arc(source, transition, 1)?;
                         net.add_transition_place_arc(transition, sink, 1)?;
                         Ok(node + 1)
@@ -618,7 +618,7 @@ impl From<DirectlyFollowsModel> for LabelledPetriNet {
         for (source_node, target_node) in value.sources.iter().zip(value.targets.iter()) {
             let from_place = node2place[*source_node];
             let to_place = node2place[*target_node];
-            let activity = translator.translate_activity(&value.node_2_activity[*target_node]);
+            let activity = translator.translate_activity(value.node_2_activity[*target_node]);
             let transition = result.add_transition(Some(activity));
 
             result
@@ -634,7 +634,7 @@ impl From<DirectlyFollowsModel> for LabelledPetriNet {
          */
         for node in 0..value.node_2_activity.len() {
             if value.start_nodes[node] {
-                let activity = translator.translate_activity(&value.node_2_activity[node]);
+                let activity = translator.translate_activity(value.node_2_activity[node]);
                 let transition = result.add_transition(Some(activity));
                 result
                     .add_place_transition_arc(source, transition, 1)
@@ -726,7 +726,7 @@ impl From<DeterministicFiniteAutomaton> for LabelledPetriNet {
             .zip(value.targets.iter().zip(value.activities.iter()))
         {
             //add transition
-            let lpn_activity = translator.translate_activity(activity);
+            let lpn_activity = translator.translate_activity(*activity);
             let lpn_transition = result.add_transition(Some(lpn_activity));
             let source_place = state2place[*source];
             let target_place = state2place[*target];

@@ -44,14 +44,14 @@ impl Infoable for ActivityKey {
         let count = 20;
 
         writeln!(f, "Activities:")?;
-        let mut labels = self.activity2name.clone();
+        let mut labels = self.labels().collect::<Vec<_>>();
         labels.sort();
         for label in labels.iter().take(count) {
             writeln!(f, "\t{}", label)?;
         }
 
-        if self.activity2name.len() > 20 {
-            writeln!(f, ".. ({} more)", self.activity2name.len() - count)?;
+        if self.len() > 20 {
+            writeln!(f, ".. ({} more)", self.len() - count)?;
         }
 
         Ok(write!(f, "")?)

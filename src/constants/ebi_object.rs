@@ -187,7 +187,7 @@ impl Infoable for EbiObject {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EbiObject {
     fn test_activity_key(&self) {
         match self {

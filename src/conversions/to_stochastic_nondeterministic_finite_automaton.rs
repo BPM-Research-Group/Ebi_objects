@@ -106,7 +106,7 @@ impl From<StochasticDeterministicFiniteAutomaton> for StochasticNondeterministic
 
 impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
     fn from(value: DirectlyFollowsGraph) -> Self {
-        let mut result = Self::default();
+        let mut result = Self::new_with_activity_key(value.activity_key.clone());
         let initial_state = 0;
 
         //add states
@@ -125,7 +125,7 @@ impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
                     .add_transition(
                         AutomatonState::of(initial_state),
                         Some(activity),
-                        AutomatonState::of(activity.id + 1),
+                        AutomatonState::of(value.activity_key().activity_to_id(activity) + 1),
                         weight / &sum_of_start_activities,
                     )
                     .unwrap(); //by construction, outgoing probability cannot become lower than 0
@@ -162,10 +162,14 @@ impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
                         if value.weights[i].is_positive() {
                             result
                                 .add_transition(
-                                    AutomatonState::of(activity.id + 1),
+                                    AutomatonState::of(
+                                        value.activity_key().activity_to_id(activity) + 1,
+                                    ),
                                     Some(value.state_2_activity[value.targets[i].0]),
                                     AutomatonState::of(
-                                        value.state_2_activity[value.targets[i].0].id + 1,
+                                        value.activity_key().activity_to_id(
+                                            value.state_2_activity[value.targets[i].0],
+                                        ) + 1,
                                     ),
                                     &value.weights[i] / &sum,
                                 )
@@ -178,15 +182,13 @@ impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
             }
         }
 
-        result.activity_key = value.activity_key;
-
         result
     }
 }
 
 impl From<StochasticDirectlyFollowsModel> for StochasticNondeterministicFiniteAutomaton {
     fn from(value: StochasticDirectlyFollowsModel) -> Self {
-        let mut result = Self::default();
+        let mut result = Self::new_with_activity_key(value.activity_key.clone());
 
         if value.node_2_activity.is_empty() && !value.empty_traces_weight.is_positive() {
             //empty language
@@ -264,8 +266,6 @@ impl From<StochasticDirectlyFollowsModel> for StochasticNondeterministicFiniteAu
             }
         }
 
-        result.activity_key = value.activity_key;
-
         result
     }
 }
@@ -322,7 +322,7 @@ impl From<StochasticProcessTree> for StochasticNondeterministicFiniteAutomaton {
                     get_transition_weight(&tree, &marking, transition).unwrap() / &sum_weight;
                 if let Some(activity) = get_transition_activity(&tree, transition) {
                     //labelled transition
-                    let new_activity = translator.translate_activity(&activity);
+                    let new_activity = translator.translate_activity(activity);
                     result
                         .add_transition(node, Some(new_activity), *target_node, probability)
                         .unwrap(); //by construction, sum outgoing weight cannot surpass 1

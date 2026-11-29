@@ -65,9 +65,7 @@ impl TranslateActivityKey for StochasticLanguageOfAlignments {
             alignment.iter_mut().for_each(|activity| match activity {
                 Move::SynchronousMove { activity, .. }
                 | Move::LogMove { activity, .. }
-                | Move::ModelMove { activity, .. } => {
-                    *activity = translator.translate_activity(activity)
-                }
+                | Move::ModelMove { activity, .. } => translator.translate_activity_mut(activity),
                 _ => {}
             })
         });

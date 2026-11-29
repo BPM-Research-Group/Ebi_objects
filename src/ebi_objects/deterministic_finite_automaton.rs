@@ -172,9 +172,7 @@ impl DeterministicFiniteAutomaton {
 impl TranslateActivityKey for DeterministicFiniteAutomaton {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
-        self.activities
-            .iter_mut()
-            .for_each(|activity| *activity = translator.translate_activity(activity));
+        translator.translate_trace(&self.activities);
         self.activity_key = to_activity_key.clone();
     }
 }

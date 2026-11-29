@@ -600,12 +600,12 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, td).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, td).unwrap()),
             "d"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, te).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, te).unwrap()),
             "e"
         );
         assert!(get_transition_activity(&tree, ttau).is_none());
@@ -687,22 +687,22 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, ta).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, ta).unwrap()),
             "a"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tb).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tb).unwrap()),
             "b"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tc).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tc).unwrap()),
             "c"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, td).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, td).unwrap()),
             "d"
         );
         assert!(get_transition_activity(&tree, tfin).is_none());
@@ -782,17 +782,17 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, ta).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, ta).unwrap()),
             "a"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tb).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tb).unwrap()),
             "b"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tc).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tc).unwrap()),
             "c"
         );
         assert!(get_transition_activity(&tree, tfin).is_none());
@@ -890,17 +890,17 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, ta).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, ta).unwrap()),
             "a"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tb).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tb).unwrap()),
             "b"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tc).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tc).unwrap()),
             "c"
         );
         assert!(get_transition_activity(&tree, tfin).is_none());
@@ -1009,22 +1009,22 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, ta).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, ta).unwrap()),
             "a"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tb).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tb).unwrap()),
             "b"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tc).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tc).unwrap()),
             "c"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, td).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, td).unwrap()),
             "d"
         );
         assert!(get_transition_activity(&tree, tfin).is_none());
@@ -1067,22 +1067,22 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, ta).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, ta).unwrap()),
             "a"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tb).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tb).unwrap()),
             "b"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tc).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tc).unwrap()),
             "c"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, td).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, td).unwrap()),
             "d"
         );
         assert!(get_transition_activity(&tree, tfin).is_none());
@@ -1131,27 +1131,27 @@ pub mod tests {
 
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, ta).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, ta).unwrap()),
             "a"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tb).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tb).unwrap()),
             "b"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, tc).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, tc).unwrap()),
             "c"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, td).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, td).unwrap()),
             "d"
         );
         assert_eq!(
             tree.activity_key()
-                .deprocess_activity(&get_transition_activity(&tree, te).unwrap()),
+                .activity_to_label(&get_transition_activity(&tree, te).unwrap()),
             "e"
         );
         assert!(get_transition_activity(&tree, tfin).is_none());

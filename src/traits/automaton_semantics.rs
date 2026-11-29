@@ -53,7 +53,7 @@ pub trait AutomatonSemantics {
     fn is_transition_silent(&self, transition: TransitionIndex) -> bool;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Ord, Hash)]
 pub struct AutomatonState(pub usize);
 
 impl AutomatonState {
@@ -73,12 +73,6 @@ impl AutomatonState {
 impl Display for AutomatonState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
-    }
-}
-
-impl Hash for AutomatonState {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.0.hash(state);
     }
 }
 
@@ -150,25 +144,48 @@ mod tests {
         let fin = fs::read_to_string("testfiles/bpic12-a.xes.gz-dfg.dfg").unwrap();
         let mut dfg = fin.parse::<DirectlyFollowsGraph>().unwrap();
 
+        println!("== before translation");
+        println!("{:?}", dfg.activity_key);
+        println!("state_2_activity  {:?}", dfg.state_2_activity);
+        println!("activity_2_state {:?}", dfg.activity_2_state);
+        println!("start states {:?}", dfg.start_states);
+
+        println!("== after translation");
+
         let fin2 = fs::read_to_string("testfiles/bpic12-a-sample.slang").unwrap();
         let mut slang = fin2.parse::<FiniteStochasticLanguage>().unwrap();
 
         dfg.translate_using_activity_key(slang.activity_key_mut());
 
-        let a_submitted = dfg.activity_key_mut().process_activity("A_SUBMITTED");
-        let a_partlysubmitted = dfg.activity_key_mut().process_activity("A_PARTLYSUBMITTED");
-        let a_cancelled = dfg.activity_key_mut().process_activity("A_CANCELLED");
+        let a_submitted = dfg
+            .activity_key()
+            .try_process_activity("A_SUBMITTED")
+            .unwrap();
+        let a_partlysubmitted = dfg
+            .activity_key()
+            .try_process_activity("A_PARTLYSUBMITTED")
+            .unwrap();
+        let a_cancelled = dfg
+            .activity_key()
+            .try_process_activity("A_CANCELLED")
+            .unwrap();
 
         println!("{:?}", dfg.activity_key);
-        println!("node_2_activity  {:?}", dfg.state_2_activity);
-        println!("start activities {:?}", dfg.start_states);
+        println!("state_2_activity  {:?}", dfg.state_2_activity);
+        println!("activity_2_state {:?}", dfg.activity_2_state);
+        println!("start states {:?}", dfg.start_states);
+
+        const START_A_SUBMITTED: usize = 16;
 
         let mut state = dfg.initial_state().unwrap();
         println!("state {}\n", state);
-        assert_eq!(dfg.outgoing_transitions(state), [16]);
-        assert_eq!(dfg.transition_2_activity(16).unwrap(), a_submitted);
+        assert_eq!(dfg.outgoing_transitions(state), [START_A_SUBMITTED]);
+        assert_eq!(
+            dfg.transition_2_activity(START_A_SUBMITTED).unwrap(),
+            a_submitted
+        );
 
-        assert_execute_expect!(dfg, state, 16, [0]);
+        assert_execute_expect!(dfg, state, START_A_SUBMITTED, [0]);
         assert_eq!(dfg.transition_2_activity(0).unwrap(), a_partlysubmitted);
 
         assert_execute_expect!(dfg, state, 0, [1, 2, 3]);
