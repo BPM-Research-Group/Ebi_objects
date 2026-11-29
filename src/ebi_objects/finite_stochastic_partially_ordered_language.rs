@@ -15,7 +15,7 @@ use ebi_activity_key::{
 use ebi_bpmn::ebi_arithmetic::{Fraction, One, Signed, Zero};
 use ebi_derive::ActivityKey;
 use layout::{core::base::Orientation, topo::layout::VisualGraph};
-use std::{fmt::Display, io::BufRead};
+use std::{fmt::Display, io::BufRead, slice::Iter};
 
 pub const HEADER: &str = "finite stochastic partially ordered language";
 
@@ -29,6 +29,10 @@ pub struct FiniteStochasticPartiallyOrderedLanguage {
 impl FiniteStochasticPartiallyOrderedLanguage {
     pub fn number_of_traces(&self) -> usize {
         self.traces.len()
+    }
+
+    pub fn iter_traces(&self) -> Iter<'_, PartiallyOrderedTrace> {
+        self.traces.iter()
     }
 }
 
