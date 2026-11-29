@@ -326,18 +326,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "ebi_activity_key"
 version = "0.0.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "505509107d3791d9529fe83d8a94fcb8dd6249f9b22d85e982ad9808af63ad4c"
-dependencies = [
- "fnv",
- "intmap",
- "uuid",
-]
-
-[[package]]
-name = "ebi_activity_key"
-version = "0.0.9"
-source = "git+https://github.com/BPM-Research-Group/Ebi_activity_key.git#119968751e03ea649377691fa7f666dfc09426ea"
+source = "git+https://github.com/BPM-Research-Group/Ebi_activity_key.git#2b715691a0248eb50d2e55ea023da37c703bfa9e"
 dependencies = [
  "fnv",
  "intmap",
@@ -363,11 +352,11 @@ dependencies = [
 [[package]]
 name = "ebi_bpmn"
 version = "0.0.58"
-source = "git+https://github.com/BPM-Research-Group/Ebi_BPMN.git#87421dced4237667c13666b804bcd0d248ca56f3"
+source = "git+https://github.com/BPM-Research-Group/Ebi_BPMN.git#24eca02f09c1aa9041b19bbc9616d065d74af6ba"
 dependencies = [
  "anyhow",
  "bitvec",
- "ebi_activity_key 0.0.9 (registry+https://github.com/rust-lang/crates.io-index)",
+ "ebi_activity_key",
  "ebi_arithmetic",
  "ebi_derive",
  "intmap",
@@ -398,7 +387,7 @@ dependencies = [
  "bitvec",
  "chrono",
  "csv",
- "ebi_activity_key 0.0.9 (git+https://github.com/BPM-Research-Group/Ebi_activity_key.git)",
+ "ebi_activity_key",
  "ebi_bpmn",
  "ebi_derive",
  "ebi_objects",
