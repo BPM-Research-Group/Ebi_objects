@@ -226,7 +226,7 @@ mod tests {
             let marking = run.get_marking(&front_states, &sbpmn).unwrap();
             let enabled_transitions = sbpmn.get_enabled_transitions(&marking).unwrap();
             println!("{:?}", enabled_transitions);
-            assert_eq!(trace.number_of_events(), 0);
+            assert_eq!(trace.len(), 0);
             println!("==========");
 
             run.execute_transition(5, &marking, &front_states, &sbpmn)

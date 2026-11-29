@@ -228,7 +228,7 @@ impl Display for FiniteStochasticPartiallyOrderedLanguage {
         {
             writeln!(f, "# trace {}", pos)?;
             writeln!(f, "#\tprobability\n{}", probability)?;
-            writeln!(f, "#\tnumber of events\n{}", trace.number_of_events())?;
+            writeln!(f, "#\tnumber of events\n{}", trace.len())?;
             for (event_i, (activity, predecessors)) in trace
                 .event_2_activity
                 .iter()
@@ -255,10 +255,7 @@ impl Infoable for FiniteStochasticPartiallyOrderedLanguage {
         writeln!(
             f,
             "Number of events\t{}",
-            self.traces
-                .iter()
-                .map(|t| t.number_of_events())
-                .sum::<usize>()
+            self.traces.iter().map(|t| t.len()).sum::<usize>()
         )?;
         writeln!(
             f,
@@ -332,8 +329,14 @@ pub struct PartiallyOrderedTrace {
 }
 
 impl PartiallyOrderedTrace {
-    pub fn number_of_events(&self) -> usize {
+    /// Returns the number of events in the po trace.
+    pub fn len(&self) -> usize {
         self.event_2_activity.len()
+    }
+
+    /// Returns whether there are no events in the po trace.
+    pub fn is_empty(&self) -> bool {
+        self.event_2_activity.is_empty()
     }
 
     pub fn number_of_edges(&self) -> usize {

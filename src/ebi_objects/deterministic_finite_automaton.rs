@@ -388,13 +388,13 @@ impl AutomatonSemantics for DeterministicFiniteAutomaton {
         &self,
     ) -> Box<
         dyn Iterator<
-            Item = (
-                TransitionIndex,
-                AutomatonState,
-                AutomatonState,
-                Option<Activity>,
-            ),
-        > + '_,
+                Item = (
+                    TransitionIndex,
+                    AutomatonState,
+                    AutomatonState,
+                    Option<Activity>,
+                ),
+            > + '_,
     > {
         //model transitions
         let it1 = self
