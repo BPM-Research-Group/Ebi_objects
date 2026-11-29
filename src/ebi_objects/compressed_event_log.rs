@@ -7,7 +7,7 @@ use crate::{
         importable::{Importable, ImporterParameter, ImporterParameterValues, from_string},
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use flate2::{Compression, write::GzEncoder};
@@ -88,7 +88,7 @@ impl TranslateActivityKey for CompressedEventLog {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for CompressedEventLog {
     fn test_activity_key(&self) {
         self.log.test_activity_key();

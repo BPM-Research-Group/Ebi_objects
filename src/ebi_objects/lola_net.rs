@@ -14,7 +14,7 @@ use crate::{
     ebi_objects::partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage,
     traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use fnv::FnvBuildHasher;
@@ -501,7 +501,7 @@ impl<'a> Tokeniser<'a> {
                 }
                 State::SeenTransition => {
                     if Self::is_identifier(token) {
-                        let label = lpn.activity_key_mut().process_activity(token);
+                        let label = lpn.activity_key_mut().label_to_activity(token);
                         let transition = lpn.add_transition(Some(label));
                         state = State::SeenLabel(transition);
                     } else {
@@ -662,7 +662,7 @@ impl<'a> Tokeniser<'a> {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for LolaNet {
     fn test_activity_key(&self) {
         self.0.test_activity_key();

@@ -62,7 +62,7 @@ pub use tau;
 macro_rules! activity {
     ($a:expr) => {{
         let mut activity_key = $crate::ActivityKey::default();
-        let act = activity_key.process_activity($a);
+        let act = activity_key.label_to_activity($a);
         $crate::ProcessTree::new_unchecked(activity_key, vec![$crate::TreeNode::Activity(act)])
     }};
 }

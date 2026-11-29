@@ -8,7 +8,7 @@ use crate::{
     },
 };
 use anyhow::anyhow;
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::Result;
 use flate2::{Compression, write::GzEncoder};
@@ -74,7 +74,7 @@ impl TranslateActivityKey for CompressedEventLogEventAttributes {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for CompressedEventLogEventAttributes {
     fn test_activity_key(&self) {
         self.log.test_activity_key();

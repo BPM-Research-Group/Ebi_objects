@@ -11,7 +11,7 @@ use crate::{
         importable::{ImporterParameter, ImporterParameterValues, from_string},
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One, Signed, Zero};
@@ -46,7 +46,7 @@ impl Default for StochasticNondeterministicFiniteAutomaton {
 impl StochasticNondeterministicFiniteAutomaton {
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
-            activity_key: activity_key,
+            activity_key,
             initial_state: Some(AutomatonState::zero()),
             sources: vec![],
             targets: vec![],
@@ -825,7 +825,7 @@ impl StochasticAutomatonSemantics for StochasticNondeterministicFiniteAutomaton 
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for StochasticNondeterministicFiniteAutomaton {
     fn test_activity_key(&self) {
         self.activities.iter().for_each(|activity| {

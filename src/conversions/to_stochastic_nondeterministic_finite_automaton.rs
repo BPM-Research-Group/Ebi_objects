@@ -354,8 +354,8 @@ mod tests {
         let fin1 = fs::read_to_string("testfiles/aa-ab-ba.dfg").unwrap();
         let mut dfg = fin1.parse::<DirectlyFollowsGraph>().unwrap();
 
-        let a = dfg.activity_key_mut().process_activity("a");
-        let b = dfg.activity_key_mut().process_activity("b");
+        let a = dfg.activity_key_mut().label_to_activity("a");
+        let b = dfg.activity_key_mut().label_to_activity("b");
         assert_eq!(*dfg.start_activity_weight(a), Fraction::from((2, 5)));
         assert_eq!(*dfg.start_activity_weight(b), Fraction::from((3, 5)));
 

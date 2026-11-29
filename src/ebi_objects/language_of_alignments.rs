@@ -6,7 +6,7 @@ use crate::{
     line_reader::LineReader,
     traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
@@ -209,7 +209,7 @@ impl Importable for LanguageOfAlignments {
                     })?;
                     if label_line.trim_start().starts_with("label ") {
                         let label = label_line[6..].to_string();
-                        let activity = activity_key.process_activity(&label);
+                        let activity = activity_key.label_to_activity(&label);
 
                         moves.push(Move::LogMove { activity });
                     } else {
@@ -226,7 +226,7 @@ impl Importable for LanguageOfAlignments {
                     let activity = if label_line.trim_start().starts_with("label ") {
                         let label = label_line.trim_start()[6..].to_string();
 
-                        activity_key.process_activity(&label)
+                        activity_key.label_to_activity(&label)
                     } else {
                         return Err(anyhow!("Line must have a label"));
                     };
@@ -253,7 +253,7 @@ impl Importable for LanguageOfAlignments {
                     })?;
                     if label_line.trim_start().starts_with("label ") {
                         let label = label_line.trim_start()[6..].to_string();
-                        let activity = activity_key.process_activity(&label);
+                        let activity = activity_key.label_to_activity(&label);
 
                         //read the transition
                         let transition = lreader.next_line_index().with_context(|| {
@@ -340,7 +340,7 @@ impl Move {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for LanguageOfAlignments {
     fn test_activity_key(&self) {
         self.alignments.iter().for_each(|alignment| {

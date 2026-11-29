@@ -272,11 +272,11 @@ mod tests {
     #[test]
     fn tree_2_powl_int() {
         let mut activity_key = ActivityKey::default();
-        let a = activity_key.process_activity("a");
-        let b = activity_key.process_activity("b");
-        let c = activity_key.process_activity("c");
-        let d = activity_key.process_activity("d");
-        let e = activity_key.process_activity("e");
+        let a = activity_key.label_to_activity("a");
+        let b = activity_key.label_to_activity("b");
+        let c = activity_key.label_to_activity("c");
+        let d = activity_key.label_to_activity("d");
+        let e = activity_key.label_to_activity("e");
         let tree = vec![
             TreeNode::Operator(TreeOperator::Or, 3),
             TreeNode::Operator(TreeOperator::Xor, 2),

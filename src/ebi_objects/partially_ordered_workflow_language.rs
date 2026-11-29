@@ -7,7 +7,7 @@ use crate::{
     },
 };
 use anyhow::{Context, Result, anyhow};
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_activity_key::{
     Activity, ActivityKey, ActivityKeyTranslator, HasActivityKey, TranslateActivityKey,
@@ -331,18 +331,18 @@ fn import_activity(
 
         //read resource
         let resource = json::read_string_or_null_from_object(json_attributes, "resource")?
-            .map(|x| keys.resource_key.process_activity(&x));
+            .map(|x| keys.resource_key.label_to_activity(&x));
 
         //read role
         let role = json::read_string_or_null_from_object(json_attributes, "role")?
-            .map(|x| keys.role_key.process_activity(&x));
+            .map(|x| keys.role_key.label_to_activity(&x));
 
         //read cost
         let cost = json::read_fraction_or_null_from_object(json_attributes, "cost")?;
 
         //read lifecycle
         let lifecycle = json::read_string_or_null_from_object(json_attributes, "lifecycle")?
-            .map(|x| keys.lifecycle_key.process_activity(&x));
+            .map(|x| keys.lifecycle_key.label_to_activity(&x));
 
         (name, description, resource, role, cost, lifecycle)
     } else {
@@ -357,7 +357,7 @@ fn import_activity(
                 id_to_capitalised_string(&id)
             )
         })?
-        .map(|label| activity_key.process_activity(&label));
+        .map(|label| activity_key.label_to_activity(&label));
 
     Ok(vec![PowlNode::Activity {
         id,
@@ -749,7 +749,7 @@ impl Infoable for PartiallyOrderedWorkflowLanguage {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for PartiallyOrderedWorkflowLanguage {
     fn test_activity_key(&self) {
         self.nodes().for_each(|node| {

@@ -9,7 +9,7 @@ use crate::{
         importable::{ImporterParameter, ImporterParameterValues, from_string},
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
@@ -406,7 +406,7 @@ impl Infoable for DirectlyFollowsModel {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for DirectlyFollowsModel {
     fn test_activity_key(&self) {
         self.node_2_activity

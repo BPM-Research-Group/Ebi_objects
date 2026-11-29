@@ -9,7 +9,7 @@ use crate::{
     line_reader::LineReader,
     traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
@@ -294,7 +294,7 @@ impl<'a> IntoParallelIterator for &'a FiniteLanguage {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for FiniteLanguage {
     fn test_activity_key(&self) {
         self.traces.iter().for_each(|trace| {

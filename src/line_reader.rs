@@ -129,7 +129,7 @@ impl<'a> LineReader<'a> {
 
         if line.trim_start().starts_with("label ") {
             let label = line.trim_start()[6..].to_string();
-            let activity = activity_key.process_activity(&label);
+            let activity = activity_key.label_to_activity(&label);
             Ok(Some(activity))
         } else if line.trim_start() == "multiline label" {
             let mut last_line = self
@@ -150,7 +150,7 @@ impl<'a> LineReader<'a> {
             }
 
             label.pop(); //remove the last \n
-            let activity = activity_key.process_activity(&label);
+            let activity = activity_key.label_to_activity(&label);
             Ok(Some(activity))
         } else {
             //silent
@@ -186,7 +186,7 @@ impl<'a> LineReader<'a> {
             }
 
             label.pop(); //remove the last \n
-            let activity = activity_key.process_activity(&label);
+            let activity = activity_key.label_to_activity(&label);
             return Ok(activity);
         }
 
@@ -195,7 +195,7 @@ impl<'a> LineReader<'a> {
         }
 
         //single line
-        let activity = activity_key.process_activity(line);
+        let activity = activity_key.label_to_activity(line);
         Ok(activity)
     }
 
@@ -251,8 +251,8 @@ mod tests {
 
         let act = slang
             .activity_key
-            .process_activity("a\nbcde\nfghi$$\nmultiline$");
-        let act2 = slang.activity_key.process_activity("$multiline");
+            .label_to_activity("a\nbcde\nfghi$$\nmultiline$");
+        let act2 = slang.activity_key.label_to_activity("$multiline");
         println!("{:?}", slang.activity_key);
         assert!(slang.activity_key.activity_to_id(act) < 2);
         assert!(slang.activity_key.activity_to_id(act2) < 2);
@@ -272,7 +272,7 @@ mod tests {
 
             let act = slang
                 .activity_key
-                .process_activity("Check easy claim\n(5 min)");
+                .label_to_activity("Check easy claim\n(5 min)");
             assert!(slang.activity_key.activity_to_id(act) < 3);
 
             let mut fout: Vec<u8> = vec![];

@@ -3,7 +3,7 @@ use crate::{
     constants::ebi_object::EbiObject,
     ebi_objects::scalable_vector_graphics::{ScalableVectorGraphics, ToSVG},
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use std::fmt::Display;
@@ -111,7 +111,7 @@ impl ToPDF for ScalableVectorGraphics {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for PortableDocumentFormat {
     fn test_activity_key(&self) {
         //no activities are stored

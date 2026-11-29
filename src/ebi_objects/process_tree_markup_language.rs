@@ -5,7 +5,7 @@ use crate::{
     ebi_objects::process_tree::{TreeNode, TreeOperator},
     traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use fnv::FnvBuildHasher;
@@ -542,7 +542,7 @@ impl PTMLTag {
             "manualTask" => {
                 if let Ok(Some(attribute)) = e.try_get_attribute("name") {
                     let activity_label = &attribute.value;
-                    let activity = activity_key.process_activity(activity_label);
+                    let activity = activity_key.label_to_activity(activity_label);
                     Ok(Some(Self::ManualTask(activity)))
                 } else {
                     Err(anyhow!("a manualTask has no name"))
@@ -602,7 +602,7 @@ impl Display for PTMLTag {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for ProcessTreeMarkupLanguage {
     fn test_activity_key(&self) {
         self.tree.test_activity_key();

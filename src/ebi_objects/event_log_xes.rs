@@ -10,7 +10,7 @@ use crate::{
         start_end_activities::StartEndActivities,
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One};
@@ -80,7 +80,7 @@ impl EventLogXes {
         self.rust4pm_log.traces.iter().for_each(|trace| {
             trace.events.iter().for_each(|event| {
                 self.activity_key
-                    .process_activity(&self.classifier.get_class_identity(event));
+                    .label_to_activity(&self.classifier.get_class_identity(event));
             })
         });
     }
@@ -119,7 +119,7 @@ impl EventLogXes {
 
             for event in trace.events.iter() {
                 let activity =
-                    activity_key.process_activity(&event_classifier.get_class_identity(event));
+                    activity_key.label_to_activity(&event_classifier.get_class_identity(event));
 
                 result.push(activity);
             }
@@ -278,7 +278,7 @@ impl StartEndActivities for EventLogXes {
         for trace in self.rust4pm_log.traces.iter() {
             if let Some(event) = trace.events.first() {
                 let activity_label = self.event_classifier().get_class_identity(event);
-                let activity = self.activity_key.try_process_activity(&activity_label);
+                let activity = self.activity_key.try_label_to_activity(&activity_label);
                 if let Some(activity) = activity {
                     match result.entry(activity) {
                         intmap::Entry::Occupied(mut occupied_entry) => {
@@ -299,7 +299,7 @@ impl StartEndActivities for EventLogXes {
         for trace in self.rust4pm_log.traces.iter() {
             if let Some(event) = trace.events.iter().last() {
                 let activity_label = self.event_classifier().get_class_identity(event);
-                let activity = self.activity_key.try_process_activity(&activity_label);
+                let activity = self.activity_key.try_label_to_activity(&activity_label);
                 if let Some(activity) = activity {
                     match result.entry(activity) {
                         intmap::Entry::Occupied(mut occupied_entry) => {
@@ -326,7 +326,7 @@ impl IntoTraceIterator for EventLogXes {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLogXes {
     fn test_activity_key(&self) {
         //no activities are stored

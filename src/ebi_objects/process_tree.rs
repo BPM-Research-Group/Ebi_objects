@@ -1,5 +1,5 @@
 use crate::{Activity, ActivityKey, HasActivityKey};
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use ebi_derive::ActivityKey;
@@ -777,63 +777,19 @@ pub(crate) mod edit {
             self.clear_caches();
         }
 
-        /// Removes and returns the node and all of its children from the tree.
-        ///
-        /// Has no effect and returns an error if the tree would become [invalid](ProcessTree).
-        ///
-        /// If the non-loop parent of the node has no children left, it is removed (but not returned).
-        /// If the loop parent of the node has less than two children left, returns an error.
-        /// Returns an error if the node does not exist.
-        ///
-        /// Note that if the first child of a loop is removed, the second child moves to the first position, which makes it a body rather than a redo.
-        ///
-        /// See also: [ProcessTree::remove()].
-        pub fn remove_recursive(&mut self, node: usize) -> Result<Vec<TreeNode>> {
-            if node >= self.len() {
-                return Err(anyhow!("Node {node} does not exist."));
-            }
-
-            //first, check whether the removal can be performed
-            let mut target = node;
-            while let Some((parent, _)) = self.parent(target) {
-                let number_of_children = self[parent].number_of_children();
-                if self[parent].is_operator_loop() && number_of_children == 2 {
-                    return Err(anyhow!(
-                        "Loop node {parent} would not have 2 children left."
-                    ));
-                }
-                if number_of_children > 1 {
-                    break;
-                }
-                target = parent;
-            }
-
-            //if the checks succeeded, remove the nodes
-
-            //Invariant: the cache is valid up till node, and the cache has been filled in the check above.
-            let node_after_child_tree = self.traverse(node);
-            let removed = self.tree.drain(node..node_after_child_tree).collect_vec();
-
-            let mut target = node;
-            while let Some((parent, _)) = self.parent(target) {
-                let number_of_children = self[parent].number_of_children();
-                self.tree[parent].set_number_of_children_unchecked(number_of_children - 1);
-                if number_of_children > 1 {
-                    break;
-                }
-                self.remove_internal_do(parent);
-
-                target = parent;
-            }
-            self.clear_caches();
-            Ok(removed)
-        }
-
         /// Remove a node from the tree.
         ///
-        /// It is the responsibility of the caller to clear the caches after calling this function.
-        pub(crate) fn remove_internal_do(&mut self, node: usize) {
-            self.tree.remove(node);
+        /// It is the responsibility of the caller to ensure the tree remains valid and to clear caches.
+        pub(crate) fn remove_internal_do(&mut self, node: usize) -> TreeNode {
+            self.tree.remove(node)
+        }
+
+        /// Remove a node recursively from the tree.
+        ///
+        /// It is the responsibility of the caller to ensure the tree remains valid and to clear caches.
+        pub(crate) fn remove_recursive_internal_do(&mut self, node: usize) -> Vec<TreeNode> {
+            let next = self.traverse(node);
+            self.tree.drain(node..next).collect_vec()
         }
 
         /// Removes and returns the node from the tree (recursively) and replace it with another single node (recursively).
@@ -879,12 +835,14 @@ pub(crate) mod edit {
     }
 
     macro_rules! tree_edit {
-        ($t:tt) => {
+        ($t:ty, $subtreetype:ty) => {
             impl $t {
-                #[doc = concat!("Set the node to the given operator type.
-                
-Has no effect if the node is a leaf.
-Has no effect and returns an error if the tree would become [invalid](", stringify!($t), ").")]
+                #[doc = concat!("Set the node to the given operator type.",
+                "\n\n",
+                "Has no effect if the node is a leaf. ",
+                "Has no effect and returns an error if the tree would become [invalid](",
+                stringify!($t),
+                ").")]
                 pub fn set_operator(
                     &mut self,
                     node: usize,
@@ -990,11 +948,66 @@ Has no effect and returns an error if the tree would become [invalid](", stringi
                     self.cache_transition_2_node = std::sync::OnceLock::new();
                     self.cache_node_2_parent = std::sync::OnceLock::new();
                 }
+
+                #[doc = concat!("Removes and returns the node and all of its children from the tree.",
+                "\n\n",
+                "Has no effect and returns an error if the tree would become [invalid](",
+                stringify!($t),
+                ")",
+                "\n\n",
+                "If the non-loop parent of the node has no children left, it is removed (but not returned).",
+                "If the loop parent of the node has less than two children left, returns an error.",
+                "Returns an error if the node does not exist.",
+                "\n\n",
+                "Note that if the first child of a loop is removed, the second child moves to the first position, which makes it a body rather than a redo.",
+                "\n\n",
+                "See also: [",
+                stringify!($t),
+                "::remove()].")]
+                pub fn remove_recursive(&mut self, node: usize) -> Result<$subtreetype> {
+                    if node >= self.len() {
+                        return Err(anyhow!("Node {node} does not exist."));
+                    }
+
+                    //first, check whether the removal can be performed
+                    let mut target = node;
+                    while let Some((parent, _)) = self.parent(target) {
+                        let number_of_children = self[parent].number_of_children();
+                        if self[parent].is_operator_loop() && number_of_children == 2 {
+                            return Err(anyhow!(
+                                "Loop node {parent} would not have 2 children left."
+                            ));
+                        }
+                        if number_of_children > 1 {
+                            break;
+                        }
+                        target = parent;
+                    }
+
+                    //if the checks succeeded, remove the nodes
+
+                    //Invariant: the cache is valid up till node, and the cache has been filled in the check above.
+                    let removed = self.remove_recursive_internal_do(node);
+
+                    let mut target = node;
+                    while let Some((parent, _)) = self.parent(target) {
+                        let number_of_children = self[parent].number_of_children();
+                        self.tree[parent].set_number_of_children_unchecked(number_of_children - 1);
+                        if number_of_children > 1 {
+                            break;
+                        }
+                        self.remove_internal_do(parent);
+
+                        target = parent;
+                    }
+                    self.clear_caches();
+                    Ok(removed)
+                }
             }
         };
     }
     pub(crate) use tree_edit;
-    tree_edit!(ProcessTree);
+    tree_edit!(ProcessTree, Vec<TreeNode>);
 }
 
 pub(crate) mod graph {
@@ -1335,7 +1348,7 @@ mod io {
                 tree.push(TreeNode::Tau);
             } else if node_type_line.trim_start().starts_with("activity ") {
                 let label = node_type_line.trim_start()[9..].to_string();
-                let activity = activity_key.process_activity(&label);
+                let activity = activity_key.label_to_activity(&label);
                 tree.push(TreeNode::Activity(activity));
             } else if let Ok(operator) = node_type_line
                 .trim_start()
@@ -2004,7 +2017,7 @@ pub mod semantics {
     tree_semantics!(ProcessTree);
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for ProcessTree {
     fn test_activity_key(&self) {
         self.tree.iter().for_each(|node| {

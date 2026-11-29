@@ -325,9 +325,9 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ebi_activity_key"
-version = "0.0.8"
+version = "0.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0a615f4a9114d741557fd722b3a8c10914ed33869315bbf940b3c6df184bd86"
+checksum = "505509107d3791d9529fe83d8a94fcb8dd6249f9b22d85e982ad9808af63ad4c"
 dependencies = [
  "fnv",
  "intmap",
@@ -353,7 +353,7 @@ dependencies = [
 [[package]]
 name = "ebi_bpmn"
 version = "0.0.58"
-source = "git+https://github.com/BPM-Research-Group/Ebi_BPMN.git#4849543cd1009fedd467925ae50c0e95f2f6fe6c"
+source = "git+https://github.com/BPM-Research-Group/Ebi_BPMN.git#87421dced4237667c13666b804bcd0d248ca56f3"
 dependencies = [
  "anyhow",
  "bitvec",

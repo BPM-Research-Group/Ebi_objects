@@ -3,7 +3,7 @@ use crate::{
     NumberOfTraces, TranslateActivityKey,
     traits::importable::{ImporterParameter, ImporterParameterValues},
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use std::{
@@ -89,7 +89,7 @@ impl TranslateActivityKey for EventLogPython {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLogPython {
     fn test_activity_key(&self) {
         self.log.test_activity_key();

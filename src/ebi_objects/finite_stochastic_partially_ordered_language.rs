@@ -7,7 +7,7 @@ use crate::{
     },
 };
 use anyhow::{Context, Result, anyhow};
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_activity_key::{
     Activity, ActivityKey, ActivityKeyTranslator, HasActivityKey, TranslateActivityKey,
@@ -300,8 +300,8 @@ impl TranslateActivityKey for FiniteStochasticPartiallyOrderedLanguage {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
         self.traces.iter_mut().for_each(|trace| {
-            trace.event_2_activity.iter_mut().for_each(|mut activity| {
-                translator.translate_activity_mut(&mut activity);
+            trace.event_2_activity.iter_mut().for_each(|activity| {
+                translator.translate_activity_mut(activity);
             })
         });
 
@@ -309,7 +309,7 @@ impl TranslateActivityKey for FiniteStochasticPartiallyOrderedLanguage {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for FiniteStochasticPartiallyOrderedLanguage {
     fn test_activity_key(&self) {
         self.traces.iter().for_each(|trace| {

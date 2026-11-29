@@ -8,7 +8,7 @@ use crate::{
         start_end_activities::StartEndActivities,
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One};
@@ -91,7 +91,7 @@ impl EventLogCsv {
         self.traces.iter().for_each(|(_, trace)| {
             trace.iter().for_each(|event| {
                 if let Some(activity) = event.get(self.activity_attribute) {
-                    self.activity_key.process_activity(activity);
+                    self.activity_key.label_to_activity(activity);
                 }
             })
         });
@@ -444,7 +444,7 @@ impl StartEndActivities for EventLogCsv {
             if let Some(event) = trace.iter().next() {
                 let activity_label = event.get(self.activity_attribute);
                 if let Some(activity_label) = activity_label {
-                    let activity = self.activity_key.try_process_activity(activity_label);
+                    let activity = self.activity_key.try_label_to_activity(activity_label);
                     if let Some(activity) = activity {
                         match result.entry(activity) {
                             intmap::Entry::Occupied(mut occupied_entry) => {
@@ -466,16 +466,15 @@ impl StartEndActivities for EventLogCsv {
         for (_, trace) in self.traces.iter() {
             if let Some(event) = trace.iter().last() {
                 let activity_label = event.get(self.activity_attribute);
-                if let Some(activity_label) = activity_label {
-                    let activity = self.activity_key.try_process_activity(activity_label);
-                    if let Some(activity) = activity {
-                        match result.entry(activity) {
-                            intmap::Entry::Occupied(mut occupied_entry) => {
-                                *occupied_entry.get_mut() += 1
-                            }
-                            intmap::Entry::Vacant(vacant_entry) => {
-                                vacant_entry.insert(Fraction::one());
-                            }
+                if let Some(activity_label) = activity_label
+                    && let Some(activity) = self.activity_key.try_label_to_activity(activity_label)
+                {
+                    match result.entry(activity) {
+                        intmap::Entry::Occupied(mut occupied_entry) => {
+                            *occupied_entry.get_mut() += 1
+                        }
+                        intmap::Entry::Vacant(vacant_entry) => {
+                            vacant_entry.insert(Fraction::one());
                         }
                     }
                 }
@@ -495,7 +494,7 @@ impl IntoTraceIterator for EventLogCsv {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLogCsv {
     fn test_activity_key(&self) {
         //no activities are stored

@@ -763,7 +763,7 @@ impl TryFrom<process_mining::PetriNet> for LabelledPetriNet {
             let label = transition
                 .label
                 .as_ref()
-                .map(|activity| result.activity_key_mut().process_activity(activity));
+                .map(|activity| result.activity_key_mut().label_to_activity(activity));
             let transition = result.add_transition(label);
 
             transition2index.insert(transition_id, transition);

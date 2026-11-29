@@ -10,7 +10,7 @@ use crate::{
         importable::{ImporterParameter, ImporterParameterValues, from_string},
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
@@ -228,7 +228,7 @@ impl Importable for DeterministicFiniteAutomaton {
             );
             let label =
                 json::read_field_string(jtransition, "label").context("could not read label")?;
-            let activity = result.activity_key.process_activity(label.as_str());
+            let activity = result.activity_key.label_to_activity(label.as_str());
 
             result.ensure_states(from);
             result.ensure_states(to);
@@ -455,7 +455,7 @@ impl AutomatonSemantics for DeterministicFiniteAutomaton {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for DeterministicFiniteAutomaton {
     fn test_activity_key(&self) {
         self.activities
@@ -473,7 +473,7 @@ mod tests {
     fn insert_wrong_edge() {
         let mut dfa = DeterministicFiniteAutomaton::default();
         let state = dfa.initial_state.unwrap();
-        let activity = dfa.activity_key_mut().process_activity("a");
+        let activity = dfa.activity_key_mut().label_to_activity("a");
 
         assert!(dfa.add_transition(state, activity, state).is_ok());
         assert!(dfa.add_transition(state, activity, state).is_err());

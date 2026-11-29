@@ -1,5 +1,5 @@
 use crate::{EbiObject, Exportable, Graphable, Infoable};
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use layout::{backends::svg::SVGWriter, topo::layout::VisualGraph};
@@ -122,7 +122,7 @@ impl ToSVGMut for VisualGraph {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for ScalableVectorGraphics {
     fn test_activity_key(&self) {
         //no activities are stored

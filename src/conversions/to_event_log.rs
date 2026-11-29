@@ -80,7 +80,7 @@ impl From<EventLogOcel> for EventLog {
         for event in events {
             for relation in event.relationships {
                 if let Some(trace) = object_id2trace.get_mut(&relation.object_id) {
-                    trace.push(activity_key.process_activity(&event.event_type));
+                    trace.push(activity_key.label_to_activity(&event.event_type));
                 }
             }
         }
@@ -140,7 +140,7 @@ impl From<(process_mining::EventLog, EventLogClassifier)> for EventLog {
                     .map(|event| {
                         result
                             .activity_key
-                            .process_activity(&classifier.get_class_identity(event))
+                            .label_to_activity(&classifier.get_class_identity(event))
                     })
                     .collect::<Vec<Activity>>(),
             );

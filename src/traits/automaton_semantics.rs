@@ -159,15 +159,15 @@ mod tests {
 
         let a_submitted = dfg
             .activity_key()
-            .try_process_activity("A_SUBMITTED")
+            .try_label_to_activity("A_SUBMITTED")
             .unwrap();
         let a_partlysubmitted = dfg
             .activity_key()
-            .try_process_activity("A_PARTLYSUBMITTED")
+            .try_label_to_activity("A_PARTLYSUBMITTED")
             .unwrap();
         let a_cancelled = dfg
             .activity_key()
-            .try_process_activity("A_CANCELLED")
+            .try_label_to_activity("A_CANCELLED")
             .unwrap();
 
         println!("{:?}", dfg.activity_key);

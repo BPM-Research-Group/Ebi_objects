@@ -70,13 +70,13 @@ impl From<EventLogOcel> for EventLogTraceAttributes {
         let mut object_id2trace = EventLogOcel::get_relevant_objects(&objects, &object_type)
             .into_iter()
             .map(|object_id| (object_id, vec![]))
-            .collect::<HashMap<_, _>>();
+            .collect::<HashMap<_, _, FnvBuildHasher>>();
 
         //gather traces
         for event in events {
             for relation in event.relationships {
                 if let Some(trace) = object_id2trace.get_mut(&relation.object_id) {
-                    trace.push(activity_key.process_activity(&event.event_type));
+                    trace.push(activity_key.label_to_activity(&event.event_type));
                 }
             }
         }
@@ -140,7 +140,7 @@ impl From<(process_mining::EventLog, EventLogClassifier)> for EventLogTraceAttri
                     .events
                     .iter()
                     .map(|event| {
-                        activity_key.process_activity(&classifier.get_class_identity(event))
+                        activity_key.label_to_activity(&classifier.get_class_identity(event))
                     })
                     .collect::<Vec<Activity>>();
 

@@ -10,7 +10,7 @@ use crate::{
         start_end_activities::StartEndActivities,
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One};
@@ -77,7 +77,7 @@ pub struct EventLogOcel {
 impl EventLogOcel {
     pub fn create_activity_key(&mut self) {
         for event_type in &self.rust4pm_log.event_types {
-            self.activity_key.process_activity(&event_type.name);
+            self.activity_key.label_to_activity(&event_type.name);
         }
     }
 
@@ -309,7 +309,7 @@ impl StartEndActivities for EventLogOcel {
         for event in &self.rust4pm_log.events {
             for relation in &event.relationships {
                 if relevant_objects.contains(&relation.object_id) {
-                    let activity = self.activity_key().try_process_activity(&event.event_type);
+                    let activity = self.activity_key().try_label_to_activity(&event.event_type);
                     if let Some(activity) = activity
                         && started_traces.insert(relation.object_id.clone())
                     {
@@ -338,7 +338,7 @@ impl StartEndActivities for EventLogOcel {
                 if relevant_objects.contains(&relation.object_id)
                     && started_traces.insert(relation.object_id.clone())
                 {
-                    let activity = self.activity_key().try_process_activity(&event.event_type);
+                    let activity = self.activity_key().try_label_to_activity(&event.event_type);
                     if let Some(activity) = activity {
                         match result.entry(activity) {
                             intmap::Entry::Occupied(mut occupied_entry) => {
@@ -386,7 +386,7 @@ impl IntoTraceIterator for EventLogOcel {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLogOcel {
     fn test_activity_key(&self) {
         //no activities are stored

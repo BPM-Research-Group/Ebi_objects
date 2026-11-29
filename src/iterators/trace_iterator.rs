@@ -43,7 +43,10 @@ impl<'a> Iterator for TraceIteratorCsv<'a> {
         for event in trace.iter() {
             let empty = String::new();
             let activity_label = event.get(self.log.activity_attribute).unwrap_or(&empty);
-            let activity = self.log.activity_key.try_process_activity(activity_label)?;
+            let activity = self
+                .log
+                .activity_key
+                .try_label_to_activity(activity_label)?;
             result.push(activity);
         }
         Some(result)
@@ -76,7 +79,7 @@ impl<'a> Iterator for TraceIteratorXes<'a> {
             let activity = self
                 .log
                 .activity_key
-                .try_process_activity(&self.log.classifier.get_class_identity(event))?;
+                .try_label_to_activity(&self.log.classifier.get_class_identity(event))?;
             result.push(activity);
         }
         self.next += 1;
@@ -120,7 +123,7 @@ impl<'a> Iterator for TraceIteratorOcel<'a> {
                     .filter_map(|event| {
                         self.log
                             .activity_key()
-                            .try_process_activity(&event.event_type)
+                            .try_label_to_activity(&event.event_type)
                     })
                     .collect(),
             )

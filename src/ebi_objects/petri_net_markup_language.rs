@@ -10,7 +10,7 @@ use crate::{
     traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
 };
 use anyhow::Context;
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use process_mining::core::process_models::petri_net::pnml::export_petri_net_to_pnml;
@@ -204,7 +204,7 @@ impl TranslateActivityKey for PetriNetMarkupLanguage {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for PetriNetMarkupLanguage {
     fn test_activity_key(&self) {
         self.0.test_activity_key();
@@ -1159,7 +1159,7 @@ pub(crate) mod tag_transition {
                     let transition_rank = if let Some(label) = label
                         && !invisible_tag
                     {
-                        let activity = lpn.activity_key.process_activity(&label);
+                        let activity = lpn.activity_key.label_to_activity(&label);
                         lpn.add_transition(Some(activity))
                     } else {
                         //silent

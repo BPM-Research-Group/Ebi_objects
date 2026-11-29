@@ -16,7 +16,7 @@ use crate::{
         },
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One, Signed, Zero};
@@ -507,7 +507,7 @@ impl<'a> IntoParallelIterator for &'a FiniteStochasticLanguage {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for FiniteStochasticLanguage {
     fn test_activity_key(&self) {
         self.traces.iter().for_each(|(trace, _)| {

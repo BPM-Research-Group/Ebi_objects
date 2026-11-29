@@ -12,7 +12,7 @@ use crate::{
         importable::{Importable, ImporterParameter, ImporterParameterValues, from_string},
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::{
     Fraction, Signed, Zero,
@@ -478,7 +478,7 @@ impl Importable for DirectlyFollowsGraph {
             .map(|(activity, json)| {
                 let frequency = json::read_fraction(json)
                     .with_context(|| format!("read activity frequency of {}", activity))?;
-                let activity = result.activity_key.process_activity(activity);
+                let activity = result.activity_key.label_to_activity(activity);
                 Ok((activity, frequency))
             })
             .collect();
@@ -501,7 +501,7 @@ impl Importable for DirectlyFollowsGraph {
                     .ok_or_else(|| anyhow!("could not read source of edge {}", i))?,
             )
             .with_context(|| format!("reading source of edge {}", i))?;
-            let source = result.activity_key.process_activity(source_act);
+            let source = result.activity_key.label_to_activity(source_act);
 
             let target_act = json::read_string(
                 sourcetarget
@@ -509,7 +509,7 @@ impl Importable for DirectlyFollowsGraph {
                     .ok_or_else(|| anyhow!("could not read target of edge {}", i))?,
             )
             .with_context(|| format!("reading target of edge {}", i))?;
-            let target = result.activity_key.process_activity(target_act);
+            let target = result.activity_key.label_to_activity(target_act);
 
             let weight = json::read_fraction(
                 edge_list
@@ -573,7 +573,7 @@ impl Importable for DirectlyFollowsGraph {
             .with_context(|| "reading field `start activities`".to_string())?;
         start_activities.iter().try_for_each(|json| {
             let act = json::read_string(json)?;
-            let activity = result.activity_key.process_activity(act);
+            let activity = result.activity_key.label_to_activity(act);
 
             match frequencies_in.entry(activity) {
                 hash_map::Entry::Occupied(occupied_entry) => {
@@ -597,7 +597,7 @@ impl Importable for DirectlyFollowsGraph {
             .with_context(|| "reading field `end activities`".to_string())?;
         end_activities.iter().try_for_each(|json| {
             let act = json::read_string(json)?;
-            let activity = result.activity_key.process_activity(act);
+            let activity = result.activity_key.label_to_activity(act);
 
             match frequencies_out.entry(activity) {
                 hash_map::Entry::Occupied(occupied_entry) => {
@@ -1037,7 +1037,7 @@ impl StochasticAutomatonSemantics for DirectlyFollowsGraph {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for DirectlyFollowsGraph {
     fn test_activity_key(&self) {
         self.state_2_activity

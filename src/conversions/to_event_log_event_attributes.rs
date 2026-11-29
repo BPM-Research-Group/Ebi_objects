@@ -61,7 +61,7 @@ impl From<(process_mining::EventLog, EventLogClassifier, String, String)>
                     .events
                     .iter()
                     .map(|event| {
-                        activity_key.process_activity(&classifier.get_class_identity(event))
+                        activity_key.label_to_activity(&classifier.get_class_identity(event))
                     })
                     .collect::<Vec<Activity>>();
 
@@ -173,7 +173,7 @@ impl From<EventLogOcel> for EventLogEventAttributes {
                     object_id2trace_activities.get_mut(&relation.object_id),
                     object_id2event_attributes.get_mut(&relation.object_id),
                 ) {
-                    trace_activities.push(activity_key.process_activity(&event.event_type));
+                    trace_activities.push(activity_key.label_to_activity(&event.event_type));
 
                     let mut attributes = IntMap::new();
 
@@ -272,7 +272,7 @@ impl From<EventLogCsv> for EventLogEventAttributes {
                         let empty = String::new();
                         let activity_label =
                             csv_attributes.get(activity_attribute).unwrap_or(&empty);
-                        activity_key.try_process_activity(activity_label).unwrap()
+                        activity_key.try_label_to_activity(activity_label).unwrap()
                     })
                     .collect();
 

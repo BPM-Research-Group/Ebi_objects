@@ -20,7 +20,7 @@ use crate::{
 };
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, FixedOffset};
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_activity_key::{
     Activity, ActivityKey, ActivityKeyTranslator, HasActivityKey, TranslateActivityKey,
@@ -390,7 +390,7 @@ impl EventAttributes for EventLogEventAttributes {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLogEventAttributes {
     fn test_activity_key(&self) {
         self.traces.iter().for_each(|trace| {

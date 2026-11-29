@@ -23,7 +23,7 @@ use crate::{
     traits::infoable::Infoable,
 };
 use anyhow::Result;
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::StochasticBusinessProcessModelAndNotation;
 use std::fmt::Display;

@@ -7,7 +7,7 @@ use crate::{
 use anyhow::{Context, anyhow};
 use chrono::{DateTime, FixedOffset};
 use ebi_activity_key::{Activity, ActivityKey, ActivityKeyTranslator, TranslateActivityKey};
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::{HasActivityKey, TestActivityKey};
 use ebi_bpmn::ebi_arithmetic::{Fraction, anyhow::Result};
 use ebi_derive::ActivityKey;
@@ -126,7 +126,7 @@ impl Importable for Executions {
             //activity
             let activity = json::read_field_string_or_null(json_execution, "activity")
                 .with_context(|| anyhow!("Could not reach activity of execution {}.", execution_i))?
-                .map(|activity| activity_key.process_activity(&activity));
+                .map(|activity| activity_key.label_to_activity(&activity));
 
             //also in log
             let also_in_log = json::read_field_bool(json_execution, JSON_KEY_ALSO_IN_LOG)
@@ -193,7 +193,7 @@ impl Importable for Executions {
             //resource
             let resource = json::read_field_string_or_null(json_execution, JSON_KEY_RESOURCE)
                 .with_context(|| anyhow!("Could not read resource of execution {}.", execution_i))?
-                .map(|resource| resource_key.process_activity(&resource));
+                .map(|resource| resource_key.label_to_activity(&resource));
 
             let resource_utilisation_fired_transition = json::read_field_fraction_or_null(
                 json_execution,
@@ -476,7 +476,7 @@ impl Display for Execution {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for Executions {
     fn test_activity_key(&self) {
         self.executions.iter().for_each(|execution| {

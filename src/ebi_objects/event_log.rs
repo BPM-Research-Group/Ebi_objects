@@ -13,7 +13,7 @@ use crate::{
     },
 };
 use core::fmt;
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One};
@@ -324,7 +324,7 @@ impl<'a> IntoParallelIterator for &'a mut EventLog {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLog {
     fn test_activity_key(&self) {
         self.traces.iter().for_each(|trace| {

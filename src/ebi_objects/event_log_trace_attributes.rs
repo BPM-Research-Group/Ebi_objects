@@ -19,7 +19,7 @@ use crate::{
         trace_attributes::TraceAttributes,
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One};
@@ -357,7 +357,7 @@ impl TraceAttributes for EventLogTraceAttributes {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for EventLogTraceAttributes {
     fn test_activity_key(&self) {
         self.traces.iter().for_each(|(trace, _)| {

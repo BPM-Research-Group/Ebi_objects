@@ -136,7 +136,10 @@ impl<'a> Iterator for ParallelIteratorCsv<'a> {
         for event in trace.iter() {
             let empty = String::new();
             let activity_label = event.get(self.log.activity_attribute).unwrap_or(&empty);
-            let activity = self.log.activity_key.try_process_activity(activity_label)?;
+            let activity = self
+                .log
+                .activity_key
+                .try_label_to_activity(activity_label)?;
             result.push(activity);
         }
 
@@ -159,7 +162,10 @@ impl<'a> DoubleEndedIterator for ParallelIteratorCsv<'a> {
             for event in trace.iter() {
                 let empty = String::new();
                 let activity_label = event.get(self.log.activity_attribute).unwrap_or(&empty);
-                let activity = self.log.activity_key.try_process_activity(activity_label)?;
+                let activity = self
+                    .log
+                    .activity_key
+                    .try_label_to_activity(activity_label)?;
                 result.push(activity);
             }
 
@@ -240,7 +246,7 @@ impl<'a> Iterator for ParallelIteratorXes<'a> {
             let activity = self
                 .log
                 .activity_key
-                .try_process_activity(&self.log.classifier.get_class_identity(event))?;
+                .try_label_to_activity(&self.log.classifier.get_class_identity(event))?;
             result.push(activity);
         }
 
@@ -264,7 +270,7 @@ impl<'a> DoubleEndedIterator for ParallelIteratorXes<'a> {
                 let activity = self
                     .log
                     .activity_key
-                    .try_process_activity(&self.log.classifier.get_class_identity(event))?;
+                    .try_label_to_activity(&self.log.classifier.get_class_identity(event))?;
                 result.push(activity);
             }
 
@@ -360,7 +366,7 @@ impl<'a> Iterator for ParallelIteratorOcel<'a> {
                     .filter_map(|event| {
                         self.log
                             .activity_key()
-                            .try_process_activity(&event.event_type)
+                            .try_label_to_activity(&event.event_type)
                     })
                     .collect(),
             )
@@ -393,7 +399,7 @@ impl<'a> DoubleEndedIterator for ParallelIteratorOcel<'a> {
                     .filter_map(|event| {
                         self.log
                             .activity_key()
-                            .try_process_activity(&event.event_type)
+                            .try_label_to_activity(&event.event_type)
                     })
                     .collect(),
             )

@@ -11,7 +11,7 @@ use crate::{
         stochastic_automaton_semantics::StochasticAutomatonSemantics,
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One, Signed};
@@ -328,7 +328,7 @@ impl Importable for StochasticDeterministicFiniteAutomaton {
             );
             let label = json::read_field_string(jtransition, "label")
                 .with_context(|| format!("could not read label of transition {}", i))?;
-            let activity = result.activity_key.process_activity(label.as_str());
+            let activity = result.activity_key.label_to_activity(label.as_str());
             let probability = json::read_field_fraction(jtransition, "prob")
                 .with_context(|| format!("could not read probability on transition {}", i))?;
 
@@ -654,7 +654,7 @@ impl StochasticAutomatonSemantics for StochasticDeterministicFiniteAutomaton {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for StochasticDeterministicFiniteAutomaton {
     fn test_activity_key(&self) {
         self.activities

@@ -17,7 +17,7 @@ use crate::{
     },
 };
 use ebi_activity_key::HasActivityKey;
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::{
     Fraction, Signed, Zero,
@@ -192,7 +192,7 @@ impl StochasticProcessTree {
             tree.push(TreeNode::Tau);
         } else if node_type_line.trim_start().starts_with("activity ") {
             let label = node_type_line.trim_start()[9..].to_string();
-            let activity = activity_key.process_activity(&label);
+            let activity = activity_key.label_to_activity(&label);
 
             let weight = lreader.next_line_weight().with_context(|| {
                 format!(
@@ -410,7 +410,7 @@ impl StochasticProcessTree {
     }
 }
 
-tree_edit!(StochasticProcessTree);
+tree_edit!(StochasticProcessTree, (Vec<TreeNode>, Vec<Fraction>));
 tree!(
     StochasticProcessTree,
     StochasticChildrenIterator,
@@ -557,7 +557,34 @@ pub fn get_total_weight_of_enabled_transitions(
     sum
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+mod edit {
+    use crate::{StochasticProcessTree, TreeNode};
+    use ebi_bpmn::ebi_arithmetic::Fraction;
+    use itertools::Itertools;
+
+    impl StochasticProcessTree {
+        /// Remove a node recursively from the tree.
+        ///
+        /// It is the responsibility of the caller to ensure the tree remains valid and to clear caches.
+        pub(crate) fn remove_recursive_internal_do(
+            &mut self,
+            node: usize,
+        ) -> (Vec<TreeNode>, Vec<Fraction>) {
+            let next = self.traverse(node);
+            let nodes = self.tree.drain(node..next).collect_vec();
+
+            let mut weights = vec![];
+            for n in node..next {
+                if let Some(transition) = self.node_to_transition(n) {
+                    weights.push(self.transition_2_weight.remove(transition));
+                }
+            }
+            (nodes, weights)
+        }
+    }
+}
+
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for StochasticProcessTree {
     fn test_activity_key(&self) {
         self.tree.iter().for_each(|node| {

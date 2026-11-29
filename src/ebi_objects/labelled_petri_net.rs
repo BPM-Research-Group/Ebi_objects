@@ -19,7 +19,7 @@ use crate::{
         importable::{ImporterParameter, ImporterParameterValues, from_string},
     },
 };
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::{
     ebi_arithmetic::anyhow::{Context, Ok, Result, anyhow},
@@ -887,7 +887,7 @@ impl Graphable for LabelledPetriNet {
     }
 }
 
-#[cfg(any(test, feature = "testactivities"))]
+#[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for LabelledPetriNet {
     fn test_activity_key(&self) {
         self.labels.iter().for_each(|activity| {
