@@ -360,7 +360,9 @@ impl TestActivityKey for LanguageOfAlignments {
 
 #[cfg(test)]
 mod tests {
-    use crate::LanguageOfAlignments;
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+
+    use crate::{LanguageOfAlignments, ProcessTreeMarkupLanguage};
     use std::fs;
 
     #[test]
@@ -371,5 +373,19 @@ mod tests {
         println!("{}", ali);
 
         assert_eq!(fin, ali.to_string());
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/aa-ab-ba.ali").unwrap();
+        let mut model1 = fin.parse::<LanguageOfAlignments>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

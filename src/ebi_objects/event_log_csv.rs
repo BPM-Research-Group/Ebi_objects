@@ -503,8 +503,10 @@ impl TestActivityKey for EventLogCsv {
 
 #[cfg(test)]
 mod tests {
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+
     use crate::{
-        Importable, NumberOfTraces,
+        Importable, NumberOfTraces, ProcessTreeMarkupLanguage,
         ebi_objects::event_log_csv::{
             CSV_IMPORTER_PARAMETER_SEPARATOR, CSV_IMPORTER_PARAMETER_TRACE_ID, EventLogCsv,
         },
@@ -581,5 +583,19 @@ mod tests {
 
         let fin = fs::read_to_string("testfiles/a-b.exs").unwrap();
         assert!(fin.parse::<EventLogCsv>().is_err());
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/a-b.csv").unwrap();
+        let mut model1 = fin.parse::<EventLogCsv>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

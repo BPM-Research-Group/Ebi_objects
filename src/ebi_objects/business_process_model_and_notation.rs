@@ -229,7 +229,10 @@ impl Graphable for BusinessProcessModelAndNotation {
 mod tests {
     use ebi_activity_key::{HasActivityKey, TestActivityKey};
 
-    use crate::{BusinessProcessModelAndNotation, Graphable, Infoable, TranslateActivityKey};
+    use crate::{
+        BusinessProcessModelAndNotation, Graphable, Infoable, ProcessTreeMarkupLanguage,
+        TranslateActivityKey,
+    };
     use std::fs::{self};
 
     #[test]
@@ -263,5 +266,19 @@ mod tests {
         let mut f = vec![];
         bpmn.info(&mut f).unwrap();
         println!("{}", String::from_utf8_lossy(&f));
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/model-lanes.bpmn").unwrap();
+        let mut model1 = fin.parse::<BusinessProcessModelAndNotation>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

@@ -337,9 +337,11 @@ impl TestActivityKey for EventLog {
 
 #[cfg(test)]
 mod tests {
+    use ebi_activity_key::{HasActivityKey, TestActivityKey};
+
     use super::EventLog;
     use crate::{
-        ActivityKey, NumberOfTraces, TranslateActivityKey,
+        ActivityKey, NumberOfTraces, ProcessTreeMarkupLanguage, TranslateActivityKey,
         ebi_objects::finite_stochastic_language::FiniteStochasticLanguage, event_log, trace,
     };
     use std::fs;
@@ -378,5 +380,19 @@ mod tests {
         let log = event_log!(trace);
 
         assert_eq!(log.number_of_events(), 2);
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/a-b.xes").unwrap();
+        let mut model1 = fin.parse::<EventLog>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

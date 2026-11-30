@@ -600,13 +600,14 @@ impl TestActivityKey for StochasticProcessTree {
 #[cfg(test)]
 pub mod tests {
     use crate::{
-        HasActivityKey, StochasticProcessTree,
+        HasActivityKey, ProcessTreeMarkupLanguage, StochasticProcessTree,
         ebi_objects::stochastic_process_tree::{
             can_execute, can_terminate, execute_transition, get_enabled_transitions,
             get_initial_state, get_total_weight_of_enabled_transitions, get_transition_activity,
             is_final_state,
         },
     };
+    use ebi_activity_key::{TestActivityKey, TranslateActivityKey};
     use ebi_bpmn::ebi_arithmetic::Fraction;
     use std::fs;
 
@@ -1278,5 +1279,19 @@ pub mod tests {
         assert_execute_expect!(tree, state, 0, [1, 2, 3]);
 
         assert_terminate!(tree, state, 3);
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/loop(a,b,c).sptree").unwrap();
+        let mut model1 = fin.parse::<StochasticProcessTree>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

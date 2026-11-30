@@ -611,7 +611,9 @@ impl TestActivityKey for ProcessTreeMarkupLanguage {
 
 #[cfg(test)]
 mod tests {
-    use crate::{Exportable, ProcessTreeMarkupLanguage};
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+
+    use crate::{Exportable, PetriNetMarkupLanguage, ProcessTreeMarkupLanguage};
     use std::fs;
 
     #[test]
@@ -623,5 +625,19 @@ mod tests {
         tree.export(&mut f).unwrap();
         let fin2 = String::from_utf8(f).unwrap();
         let _tree2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/a.pnml").unwrap();
+        let mut model1 = fin.parse::<PetriNetMarkupLanguage>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model2.translate_using_activity_key(model1.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

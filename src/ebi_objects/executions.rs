@@ -49,8 +49,8 @@ impl TranslateActivityKey for Executions {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
         self.executions.iter_mut().for_each(|execution| {
-            if let Some(mut activity) = execution.activity {
-                translator.translate_activity_mut(&mut activity);
+            if let Some(activity) = &mut execution.activity {
+                translator.translate_activity_mut(activity);
             }
         });
 
@@ -489,7 +489,9 @@ impl TestActivityKey for Executions {
 
 #[cfg(test)]
 mod tests {
-    use crate::Executions;
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+
+    use crate::{Executions, ProcessTreeMarkupLanguage};
     use std::fs;
 
     #[test]
@@ -500,5 +502,19 @@ mod tests {
         println!("{}", exs);
 
         assert_eq!(exs.to_string() + "\n", fin);
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/a-b.exs").unwrap();
+        let mut model1 = fin.parse::<Executions>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

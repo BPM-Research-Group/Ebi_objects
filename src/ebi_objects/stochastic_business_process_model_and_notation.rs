@@ -66,3 +66,27 @@ impl Exportable for StochasticBusinessProcessModelAndNotation {
         self.export_to_writer(f)
     }
 }
+
+#[cfg(test)]
+mod test {
+    use crate::ProcessTreeMarkupLanguage;
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+    use ebi_bpmn::StochasticBusinessProcessModelAndNotation;
+    use std::fs;
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/flower.sbpmn").unwrap();
+        let mut model1 = fin
+            .parse::<StochasticBusinessProcessModelAndNotation>()
+            .unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
+    }
+}

@@ -396,10 +396,11 @@ impl TestActivityKey for EventLogOcel {
 #[cfg(test)]
 mod tests {
     use crate::{
-        EventLogOcel, Importable, NumberOfTraces,
+        EventLogOcel, Importable, NumberOfTraces, ProcessTreeMarkupLanguage,
         ebi_objects::event_log_ocel::OCEL_IMPORTER_PARAMETER_CASE_OBJECT_TYPE,
         traits::importable::ImporterParameterValue,
     };
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
     use std::{
         fs::{self, File},
         io::BufReader,
@@ -427,5 +428,19 @@ mod tests {
         assert_eq!(log.number_of_traces(), 1);
         assert_eq!(log.number_of_events(), 1);
         assert_eq!(log.case_object_type, "Payment");
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/oc-log.ocel").unwrap();
+        let mut model1 = fin.parse::<EventLogOcel>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

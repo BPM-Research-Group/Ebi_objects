@@ -377,8 +377,8 @@ macro_rules! tree {
                 let translator =
                     $crate::ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
                 self.tree.iter_mut().for_each(|node| {
-                    if let &mut $crate::TreeNode::Activity(mut activity) = node {
-                        translator.translate_activity_mut(&mut activity)
+                    if let $crate::TreeNode::Activity(activity) = node {
+                        translator.translate_activity_mut(activity)
                     }
                 });
                 self.activity_key = to_activity_key.clone();
@@ -2030,8 +2030,11 @@ impl TestActivityKey for ProcessTree {
 
 #[cfg(test)]
 mod tests {
+    use ebi_activity_key::{TestActivityKey, TranslateActivityKey};
+
     use crate::{
-        HasActivityKey, ProcessTree, StochasticProcessTree, TreeOperator, activity, con,
+        HasActivityKey, ProcessTree, ProcessTreeMarkupLanguage, StochasticProcessTree,
+        TreeOperator, activity, con,
         ebi_objects::{
             process_tree::{
                 TreeNode,
@@ -2772,5 +2775,19 @@ mod tests {
         let mut t = original.clone();
         t.remove_recursive(3).unwrap_err();
         assert_eq!(t, original);
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/aa-ab-ba.ptree").unwrap();
+        let mut model1 = fin.parse::<ProcessTree>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }

@@ -382,3 +382,24 @@ impl TestActivityKey for StochasticLanguageOfAlignments {
         });
     }
 }
+
+#[cfg(test)]
+mod test {
+    use crate::{ProcessTreeMarkupLanguage, StochasticLanguageOfAlignments};
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+    use std::fs;
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/aa-ab-ba.sali").unwrap();
+        let mut model1 = fin.parse::<StochasticLanguageOfAlignments>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
+    }
+}

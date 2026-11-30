@@ -648,7 +648,12 @@ impl TestActivityKey for StochasticLabelledPetriNet {
 
 #[cfg(test)]
 mod tests {
-    use crate::ebi_objects::stochastic_labelled_petri_net::StochasticLabelledPetriNet;
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+
+    use crate::{
+        ProcessTreeMarkupLanguage,
+        ebi_objects::stochastic_labelled_petri_net::StochasticLabelledPetriNet,
+    };
     use std::fs;
 
     #[test]
@@ -658,5 +663,19 @@ mod tests {
 
         assert_eq!(slpn.get_number_of_places(), 0);
         assert_eq!(slpn.transition2input_places.len(), 0);
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/a-aa-bb.slpn").unwrap();
+        let mut model1 = fin.parse::<StochasticLabelledPetriNet>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+
+        model1.translate_using_activity_key(model2.activity_key_mut());
+
+        model2.test_activity_key();
+        model1.test_activity_key();
     }
 }
