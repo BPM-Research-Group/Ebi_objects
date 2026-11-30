@@ -34,9 +34,7 @@ pub struct DeterministicFiniteAutomaton {
 }
 
 impl Default for DeterministicFiniteAutomaton {
-    /**
-     * Creates a new DFA with an initial state that is not an explicit final state. As this state is a deadlock, it is an implicit final state anyway, until an outgoing transition is added.
-     */
+    /// Creates a new DFA with an initial state that is not an explicit final state. As this state is a deadlock, it is an implicit final state anyway, until an outgoing transition is added.
     fn default() -> Self {
         Self {
             activity_key: ActivityKey::default(),
@@ -50,6 +48,18 @@ impl Default for DeterministicFiniteAutomaton {
 }
 
 impl DeterministicFiniteAutomaton {
+    /// Create a new DFA with the empty language.
+    pub fn new_empty() -> Self {
+        Self {
+            activity_key: ActivityKey::default(),
+            initial_state: None,
+            sources: vec![],
+            targets: vec![],
+            activities: vec![],
+            final_states: vec![],
+        }
+    }
+
     pub fn set_initial_state(&mut self, state: Option<AutomatonState>) {
         if let Some(state) = state {
             self.ensure_states(state);

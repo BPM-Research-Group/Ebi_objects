@@ -45,6 +45,17 @@ impl Default for NondeterministicFiniteAutomaton {
 }
 
 impl NondeterministicFiniteAutomaton {
+    /// Creates an NFA without states; having the empty language.
+    pub fn new_empty() -> Self {
+        Self {
+            activity_key: ActivityKey::default(),
+            initial_state: None,
+            sources: vec![],
+            targets: vec![],
+            activities: vec![],
+            final_states: vec![],
+        }
+    }
     /// Creates an NFA with an initial state that is not final.
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {

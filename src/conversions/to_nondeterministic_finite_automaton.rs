@@ -1,13 +1,19 @@
+use std::collections::{HashMap, VecDeque};
+
 use crate::{
     CompressedEventLog, CompressedEventLogTraceAttributes, CompressedEventLogXes,
     DeterministicFiniteAutomaton, DirectlyFollowsGraph, DirectlyFollowsModel, EventLog,
     EventLogCsv, EventLogEventAttributes, EventLogOcel, EventLogPython, EventLogTraceAttributes,
-    EventLogXes, FiniteLanguage, FiniteStochasticLanguage, NondeterministicFiniteAutomaton,
-    NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage,
+    EventLogXes, FiniteLanguage, FiniteStochasticLanguage,
+    FiniteStochasticPartiallyOrderedLanguage, NondeterministicFiniteAutomaton, NumberOfTraces,
+    PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage,
     StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel,
     StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
+    ebi_objects::finite_stochastic_partially_ordered_language,
 };
+use ebi_activity_key::{ActivityKeyTranslator, HasActivityKey};
 use ebi_bpmn::ebi_arithmetic::{Signed, Zero};
+use fnv::FnvBuildHasher;
 
 impl From<FiniteLanguage> for NondeterministicFiniteAutomaton {
     fn from(value: FiniteLanguage) -> Self {
@@ -117,3 +123,67 @@ from_via_dfa!(ProcessTree);
 from_via_dfa!(StochasticProcessTree);
 from_via_dfa!(ProcessTreeMarkupLanguage);
 from_via_dfa!(PartiallyOrderedWorkflowLanguage);
+
+impl From<FiniteStochasticPartiallyOrderedLanguage> for NondeterministicFiniteAutomaton {
+    fn from(spolang: FiniteStochasticPartiallyOrderedLanguage) -> Self {
+        log::info!("convert spolang to DFA");
+
+        let initial_marking = if let Some(marking) =
+            finite_stochastic_partially_ordered_language::semantics::get_initial_state(&spolang)
+        {
+            marking
+        } else {
+            //empty language
+            return Self::new_empty();
+        };
+
+        let mut result = NondeterministicFiniteAutomaton::default();
+        let translator =
+            ActivityKeyTranslator::new(spolang.activity_key(), result.activity_key_mut());
+
+        let mut marking2node = HashMap::<_, _, FnvBuildHasher>::default();
+
+        //initial state
+        let source_node = result.initial_state.unwrap(); //exists by contract of new()
+        marking2node.insert(initial_marking.clone(), source_node);
+
+        let mut queue = VecDeque::new();
+        queue.push_back(initial_marking);
+
+        while let Some(marking) = queue.pop_front() {
+            let node = marking2node[&marking];
+
+            for transition in
+                finite_stochastic_partially_ordered_language::semantics::get_enabled_transitions(
+                    &spolang, &marking,
+                )
+            {
+                let mut target_marking = marking.clone();
+                finite_stochastic_partially_ordered_language::semantics::execute_transition(
+                    &spolang,
+                    &mut target_marking,
+                    transition,
+                )
+                .unwrap(); //by construction, transition is enabled
+
+                //get the target node
+                let target_node = marking2node
+                    .entry(target_marking.clone())
+                    .or_insert_with(|| {
+                        queue.push_back(target_marking.clone());
+                        result.add_state()
+                    });
+
+                //add the transition
+                let activity = finite_stochastic_partially_ordered_language::semantics::get_transition_activity(
+                        &spolang, transition, &marking,
+                    ).map(|a| translator.translate_activity(a));
+                {
+                    result.add_transition(node, activity, *target_node).unwrap();
+                }
+            }
+        }
+
+        result
+    }
+}
