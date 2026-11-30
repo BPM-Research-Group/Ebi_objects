@@ -640,9 +640,7 @@ impl TranslateActivityKey for DirectlyFollowsGraph {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
-        println!("before {:?}", self.state_2_activity);
         translator.translate_trace_mut(&mut self.state_2_activity);
-        println!("after  {:?}", self.state_2_activity);
 
         self.activity_2_state.clear();
         for (state, activity) in self.state_2_activity.iter().enumerate() {
@@ -1046,5 +1044,26 @@ impl TestActivityKey for DirectlyFollowsGraph {
         self.state_2_activity
             .iter()
             .for_each(|activity| self.activity_key().assert_activity_is_of_key(activity));
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use crate::{DirectlyFollowsGraph, EventLogEventAttributes};
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+    use std::fs;
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/simple_log_markovian_abstraction.xes").unwrap();
+        let mut log = fin.parse::<EventLogEventAttributes>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.dfg").unwrap();
+        let mut model = fin2.parse::<DirectlyFollowsGraph>().unwrap();
+
+        model.translate_using_activity_key(log.activity_key_mut());
+
+        model.test_activity_key();
+        log.test_activity_key();
     }
 }

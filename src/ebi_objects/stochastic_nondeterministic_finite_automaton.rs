@@ -322,6 +322,7 @@ impl StochasticNondeterministicFiniteAutomaton {
 impl TranslateActivityKey for StochasticNondeterministicFiniteAutomaton {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
+        self.activity_key = to_activity_key.clone();
 
         //as the order of activities may have changed, we need to rebuild the transitions
         let mut sources = Vec::with_capacity(self.sources.len());
@@ -339,12 +340,12 @@ impl TranslateActivityKey for StochasticNondeterministicFiniteAutomaton {
          * Therefore, we add the transitions back in the original order as much as possible.
          * A potential further optimisation would be to apply a proper sorting algorithm, or to avoid binary search.
          */
-        for (source, (target, (probability, activity))) in sources.into_iter().zip(
+        for (source, (target, (probability, old_activity))) in sources.into_iter().zip(
             targets
                 .into_iter()
                 .zip(probabilities.into_iter().zip(activities)),
         ) {
-            let activity = activity.map(|activity| translator.translate_activity(activity));
+            let activity = old_activity.map(|activity| translator.translate_activity(activity));
             let (_, from) = self.binary_search(source, self.label_to_id(activity), target);
 
             self.sources.insert(from, source);
@@ -352,7 +353,6 @@ impl TranslateActivityKey for StochasticNondeterministicFiniteAutomaton {
             self.activities.insert(from, activity);
             self.probabilities.insert(from, probability);
         }
-        self.activity_key = to_activity_key.clone();
     }
 }
 
@@ -840,7 +840,11 @@ impl TestActivityKey for StochasticNondeterministicFiniteAutomaton {
 
 #[cfg(test)]
 mod tests {
-    use crate::{AutomatonState, Graphable, StochasticNondeterministicFiniteAutomaton};
+    use crate::{
+        AutomatonState, EventLogEventAttributes, Graphable,
+        StochasticNondeterministicFiniteAutomaton,
+    };
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
     use itertools::Itertools;
     use std::fs;
 
@@ -875,5 +879,21 @@ mod tests {
         assert_eq!(dfm.sources.len(), 8);
 
         dfm.to_dot().unwrap();
+    }
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/simple_log_markovian_abstraction.xes").unwrap();
+        let mut log = fin.parse::<EventLogEventAttributes>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.snfa").unwrap();
+        let mut model = fin2
+            .parse::<StochasticNondeterministicFiniteAutomaton>()
+            .unwrap();
+
+        model.translate_using_activity_key(log.activity_key_mut());
+
+        model.test_activity_key();
+        log.test_activity_key();
     }
 }

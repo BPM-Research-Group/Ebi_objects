@@ -574,3 +574,24 @@ impl AutomatonSemantics for DirectlyFollowsModel {
         transition == self.sources.len()
     }
 }
+
+#[cfg(test)]
+mod test {
+    use crate::{DirectlyFollowsModel, EventLogEventAttributes};
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
+    use std::fs;
+
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/simple_log_markovian_abstraction.xes").unwrap();
+        let mut log = fin.parse::<EventLogEventAttributes>().unwrap();
+
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.slang.dfm").unwrap();
+        let mut model = fin2.parse::<DirectlyFollowsModel>().unwrap();
+
+        model.translate_using_activity_key(log.activity_key_mut());
+
+        model.test_activity_key();
+        log.test_activity_key();
+    }
+}

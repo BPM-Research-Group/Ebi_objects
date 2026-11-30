@@ -28,8 +28,8 @@ pub struct DeterministicFiniteAutomaton {
     pub activity_key: ActivityKey,
     pub initial_state: Option<AutomatonState>,
     pub sources: Vec<AutomatonState>, //transition -> source of arc
-    pub targets: Vec<AutomatonState>, //transition -> target of arc
     pub activities: Vec<Activity>,    //transition -> activity of arc (every transition is labelled)
+    pub targets: Vec<AutomatonState>, //transition -> target of arc
     pub final_states: Vec<bool>,
 }
 
@@ -173,8 +173,32 @@ impl DeterministicFiniteAutomaton {
 impl TranslateActivityKey for DeterministicFiniteAutomaton {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
-        translator.translate_trace(&self.activities);
         self.activity_key = to_activity_key.clone();
+
+        //as the order of activities may have changed, we need to rebuild the transitions
+        let mut sources = Vec::with_capacity(self.sources.len());
+        let mut targets = Vec::with_capacity(self.sources.len());
+        let mut activities = Vec::with_capacity(self.sources.len());
+
+        std::mem::swap(&mut self.sources, &mut sources);
+        std::mem::swap(&mut self.targets, &mut targets);
+        std::mem::swap(&mut self.activities, &mut activities);
+
+        /*
+         * The order will remain largely the same, as transitions are first sorted by source, which does not change.
+         * Therefore, we add the transitions back in the original order as much as possible.
+         * A potential further optimisation would be to apply a proper sorting algorithm, or to avoid binary search.
+         */
+        for (source, (target, old_activity)) in
+            sources.into_iter().zip(targets.into_iter().zip(activities))
+        {
+            let activity = translator.translate_activity(old_activity);
+            let (_, from) = self.binary_search(source, self.activity_key.activity_to_id(activity));
+
+            self.sources.insert(from, source);
+            self.targets.insert(from, target);
+            self.activities.insert(from, activity);
+        }
     }
 }
 
@@ -469,8 +493,12 @@ impl TestActivityKey for DeterministicFiniteAutomaton {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use ebi_activity_key::{TestActivityKey, TranslateActivityKey};
+
     use super::DeterministicFiniteAutomaton;
-    use crate::HasActivityKey;
+    use crate::{FiniteLanguage, HasActivityKey};
 
     #[test]
     fn insert_wrong_edge() {
@@ -480,5 +508,18 @@ mod tests {
 
         assert!(dfa.add_transition(state, activity, state).is_ok());
         assert!(dfa.add_transition(state, activity, state).is_err());
+    }
+
+    #[test]
+    fn translate() {
+        let fin2 = fs::read_to_string("testfiles/bb.lang").unwrap();
+        let mut lang = Box::new(fin2.parse::<FiniteLanguage>().unwrap());
+
+        let fin1 = fs::read_to_string("testfiles/aa-ab-ba.dfa").unwrap();
+        let mut dfa = fin1.parse::<DeterministicFiniteAutomaton>().unwrap();
+        dfa.translate_using_activity_key(lang.activity_key_mut());
+
+        dfa.test_activity_key();
+        lang.test_activity_key();
     }
 }
