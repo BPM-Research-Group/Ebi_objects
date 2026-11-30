@@ -1,10 +1,5 @@
 use crate::{
-    CompressedEventLog, CompressedEventLogTraceAttributes, CompressedEventLogXes,
-    DeterministicFiniteAutomaton, DirectlyFollowsGraph, DirectlyFollowsModel, EventLog,
-    EventLogCsv, EventLogEventAttributes, EventLogOcel, EventLogPython, EventLogTraceAttributes,
-    EventLogXes, FiniteLanguage, FiniteStochasticLanguage, NondeterministicFiniteAutomaton,
-    NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage,
-    StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel, StochasticProcessTree,
+    CompressedEventLog, CompressedEventLogTraceAttributes, CompressedEventLogXes, DeterministicFiniteAutomaton, DirectlyFollowsGraph, DirectlyFollowsModel, EventLog, EventLogCsv, EventLogEventAttributes, EventLogOcel, EventLogPython, EventLogTraceAttributes, EventLogXes, FiniteLanguage, FiniteStochasticLanguage, NondeterministicFiniteAutomaton, NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage, StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel, StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
 };
 use ebi_bpmn::ebi_arithmetic::Zero;
 
@@ -91,3 +86,4 @@ from_via_dfa!(ProcessTree);
 from_via_dfa!(StochasticProcessTree);
 from_via_dfa!(ProcessTreeMarkupLanguage);
 from_via_dfa!(PartiallyOrderedWorkflowLanguage);
+from_via_dfa!(StochasticNondeterministicFiniteAutomaton);
