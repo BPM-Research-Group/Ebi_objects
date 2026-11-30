@@ -9,7 +9,8 @@ use super::{
 };
 use crate::{
     Activity, ActivityKey, ActivityKeyTranslator, Exportable, Graphable, HasActivityKey,
-    Importable, Infoable, StochasticNondeterministicFiniteAutomaton, TranslateActivityKey,
+    Importable, Infoable, NondeterministicFiniteAutomaton,
+    StochasticNondeterministicFiniteAutomaton, TranslateActivityKey,
     constants::ebi_object::EbiObject,
     ebi_objects::partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage,
     line_reader::LineReader,
@@ -458,6 +459,9 @@ impl Exportable for LabelledPetriNet {
         match object {
             EbiObject::DeterministicFiniteAutomaton(dfa) => {
                 <DeterministicFiniteAutomaton as Into<LabelledPetriNet>>::into(dfa).export(f)
+            }
+            EbiObject::NondeterministicFiniteAutomaton(dfa) => {
+                <NondeterministicFiniteAutomaton as Into<LabelledPetriNet>>::into(dfa).export(f)
             }
             EbiObject::DirectlyFollowsGraph(dfm) => {
                 <DirectlyFollowsGraph as Into<LabelledPetriNet>>::into(dfm).export(f)

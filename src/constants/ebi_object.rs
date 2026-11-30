@@ -1,6 +1,6 @@
 use crate::{
     BusinessProcessModelAndNotation, EventLogPython, EventLogTraceAttributes,
-    PortableDocumentFormat, PortableNetworkGraphics, ProcessTree,
+    NondeterministicFiniteAutomaton, PortableDocumentFormat, PortableNetworkGraphics, ProcessTree,
     StochasticNondeterministicFiniteAutomaton,
     constants::ebi_object_type::EbiObjectType,
     ebi_objects::{
@@ -31,34 +31,35 @@ use std::fmt::Display;
 #[derive(Clone)]
 pub enum EbiObject {
     BusinessProcessModelAndNotation(BusinessProcessModelAndNotation),
-    StochasticBusinessProcessModelAndNotation(StochasticBusinessProcessModelAndNotation),
-    LabelledPetriNet(LabelledPetriNet),
-    StochasticLabelledPetriNet(StochasticLabelledPetriNet),
-    StochasticDeterministicFiniteAutomaton(StochasticDeterministicFiniteAutomaton),
-    StochasticNondeterministicFiniteAutomaton(StochasticNondeterministicFiniteAutomaton),
+    DeterministicFiniteAutomaton(DeterministicFiniteAutomaton),
+    DirectlyFollowsGraph(DirectlyFollowsGraph),
+    DirectlyFollowsModel(DirectlyFollowsModel),
+    Executions(Executions),
     EventLog(EventLog),
     EventLogCsv(EventLogCsv),
     EventLogEventAttributes(EventLogEventAttributes),
+    EventLogOcel(EventLogOcel),
     EventLogPython(EventLogPython),
     EventLogTraceAttributes(EventLogTraceAttributes),
     EventLogXes(EventLogXes),
-    EventLogOcel(EventLogOcel),
     FiniteLanguage(FiniteLanguage),
     FiniteStochasticLanguage(FiniteStochasticLanguage),
     FiniteStochasticPartiallyOrderedLanguage(FiniteStochasticPartiallyOrderedLanguage),
-    DirectlyFollowsModel(DirectlyFollowsModel),
-    StochasticDirectlyFollowsModel(StochasticDirectlyFollowsModel),
+    LabelledPetriNet(LabelledPetriNet),
     LanguageOfAlignments(LanguageOfAlignments),
-    StochasticLanguageOfAlignments(StochasticLanguageOfAlignments),
-    DeterministicFiniteAutomaton(DeterministicFiniteAutomaton),
-    ProcessTree(ProcessTree),
-    StochasticProcessTree(StochasticProcessTree),
-    Executions(Executions),
-    DirectlyFollowsGraph(DirectlyFollowsGraph),
-    ScalableVectorGraphics(ScalableVectorGraphics),
-    PortableNetworkGraphics(PortableNetworkGraphics),
-    PortableDocumentFormat(PortableDocumentFormat),
+    NondeterministicFiniteAutomaton(NondeterministicFiniteAutomaton),
     PartiallyOrderedWorkflowLanguage(PartiallyOrderedWorkflowLanguage),
+    PortableDocumentFormat(PortableDocumentFormat),
+    PortableNetworkGraphics(PortableNetworkGraphics),
+    ProcessTree(ProcessTree),
+    ScalableVectorGraphics(ScalableVectorGraphics),
+    StochasticBusinessProcessModelAndNotation(StochasticBusinessProcessModelAndNotation),
+    StochasticDeterministicFiniteAutomaton(StochasticDeterministicFiniteAutomaton),
+    StochasticDirectlyFollowsModel(StochasticDirectlyFollowsModel),
+    StochasticLabelledPetriNet(StochasticLabelledPetriNet),
+    StochasticLanguageOfAlignments(StochasticLanguageOfAlignments),
+    StochasticNondeterministicFiniteAutomaton(StochasticNondeterministicFiniteAutomaton),
+    StochasticProcessTree(StochasticProcessTree),
 }
 
 impl EbiObject {
@@ -77,6 +78,9 @@ impl EbiObject {
             }
             EbiObject::StochasticNondeterministicFiniteAutomaton(_) => {
                 EbiObjectType::StochasticNondeterministicFiniteAutomaton
+            }
+            EbiObject::NondeterministicFiniteAutomaton(_) => {
+                EbiObjectType::NondeterministicFiniteAutomaton
             }
             EbiObject::EventLog(_) => EbiObjectType::EventLog,
             EbiObject::EventLogCsv(_) => EbiObjectType::EventLogCsv,
@@ -119,6 +123,7 @@ impl Display for EbiObject {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             EbiObject::BusinessProcessModelAndNotation(o) => write!(f, "{}", o),
+            EbiObject::NondeterministicFiniteAutomaton(o) => write!(f, "{}", o),
             EbiObject::StochasticBusinessProcessModelAndNotation(o) => write!(f, "{}", o),
             EbiObject::LabelledPetriNet(o) => write!(f, "{}", o),
             EbiObject::StochasticLabelledPetriNet(o) => write!(f, "{}", o),
@@ -155,6 +160,7 @@ impl Infoable for EbiObject {
     fn info(&self, f: &mut impl std::io::Write) -> Result<()> {
         match self {
             EbiObject::BusinessProcessModelAndNotation(o) => o.info(f),
+            EbiObject::NondeterministicFiniteAutomaton(o) => o.info(f),
             EbiObject::StochasticBusinessProcessModelAndNotation(o) => o.info(f),
             EbiObject::LabelledPetriNet(o) => o.info(f),
             EbiObject::StochasticLabelledPetriNet(o) => o.info(f),
@@ -192,6 +198,7 @@ impl TestActivityKey for EbiObject {
     fn test_activity_key(&self) {
         match self {
             EbiObject::BusinessProcessModelAndNotation(o) => o.test_activity_key(),
+            EbiObject::NondeterministicFiniteAutomaton(o) => o.test_activity_key(),
             EbiObject::StochasticBusinessProcessModelAndNotation(o) => o.test_activity_key(),
             EbiObject::LabelledPetriNet(o) => o.test_activity_key(),
             EbiObject::StochasticLabelledPetriNet(o) => o.test_activity_key(),

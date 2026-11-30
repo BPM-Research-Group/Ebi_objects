@@ -1,5 +1,5 @@
 use crate::{
-    ActivityKeyTranslator, HasActivityKey, PetriNetMarkupLanguage,
+    ActivityKeyTranslator, HasActivityKey, NondeterministicFiniteAutomaton, PetriNetMarkupLanguage,
     StochasticNondeterministicFiniteAutomaton,
     ebi_objects::{
         deterministic_finite_automaton::DeterministicFiniteAutomaton,
@@ -728,6 +728,66 @@ impl From<DeterministicFiniteAutomaton> for LabelledPetriNet {
             //add transition
             let lpn_activity = translator.translate_activity(*activity);
             let lpn_transition = result.add_transition(Some(lpn_activity));
+            let source_place = state2place[*source];
+            let target_place = state2place[*target];
+            result
+                .add_place_transition_arc(source_place, lpn_transition, 1)
+                .unwrap();
+            result
+                .add_transition_place_arc(lpn_transition, target_place, 1)
+                .unwrap();
+        }
+
+        result
+    }
+}
+
+impl From<NondeterministicFiniteAutomaton> for LabelledPetriNet {
+    fn from(value: NondeterministicFiniteAutomaton) -> Self {
+        log::info!("convert NFA to LPN");
+
+        let source = if let Some(s) = value.initial_state {
+            s
+        } else {
+            return Self::new_empty_language();
+        };
+
+        let mut result = LabelledPetriNet::default();
+        let translator =
+            ActivityKeyTranslator::new(value.activity_key(), result.activity_key_mut());
+
+        //add places
+        let mut state2place = vec![];
+        for state in 0..value.final_states.len() {
+            let lpn_place = result.add_place();
+            state2place.push(lpn_place);
+
+            //add termination
+            if value.final_states[state] {
+                let lpn_transition = result.add_transition(None);
+                result
+                    .add_place_transition_arc(lpn_place, lpn_transition, 1)
+                    .unwrap();
+            }
+        }
+
+        //initial marking
+        result
+            .get_initial_marking_mut()
+            .as_mut()
+            .unwrap()
+            .increase(source.0, 1)
+            .unwrap();
+
+        //add edges
+        for (source, (target, activity)) in value
+            .sources
+            .iter()
+            .zip(value.targets.iter().zip(value.activities.iter()))
+        {
+            //add transition
+            let lpn_activity = activity.map(|a| translator.translate_activity(a));
+            let lpn_transition = result.add_transition(lpn_activity);
             let source_place = state2place[*source];
             let target_place = state2place[*target];
             result

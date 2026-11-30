@@ -2,9 +2,10 @@ use std::collections::{HashMap, hash_map::Entry};
 
 use crate::{
     DeterministicFiniteAutomaton, DirectlyFollowsGraph, DirectlyFollowsModel, LabelledPetriNet,
-    PetriNetMarkupLanguage, ProcessTree, ProcessTreeMarkupLanguage,
-    StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel,
-    StochasticLabelledPetriNet, StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
+    NondeterministicFiniteAutomaton, PetriNetMarkupLanguage, ProcessTree,
+    ProcessTreeMarkupLanguage, StochasticDeterministicFiniteAutomaton,
+    StochasticDirectlyFollowsModel, StochasticLabelledPetriNet,
+    StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
     ebi_objects::{
         partially_ordered_workflow_language::{PartiallyOrderedWorkflowLanguage, PowlNode},
         process_tree::{TreeNode, TreeOperator},
@@ -221,6 +222,7 @@ via_lpn!(PetriNetMarkupLanguage);
 via_lpn!(StochasticLabelledPetriNet);
 via_lpn!(StochasticDeterministicFiniteAutomaton);
 via_lpn!(StochasticNondeterministicFiniteAutomaton);
+via_lpn!(NondeterministicFiniteAutomaton);
 
 impl From<ProcessTree> for BusinessProcessModelAndNotation {
     fn from(value: ProcessTree) -> Self {

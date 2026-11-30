@@ -1,5 +1,6 @@
 use crate::{
-    PartiallyOrderedWorkflowLanguage, StochasticNondeterministicFiniteAutomaton,
+    NondeterministicFiniteAutomaton, PartiallyOrderedWorkflowLanguage,
+    StochasticNondeterministicFiniteAutomaton,
     ebi_objects::{
         deterministic_finite_automaton::DeterministicFiniteAutomaton,
         directly_follows_graph::DirectlyFollowsGraph, directly_follows_model::DirectlyFollowsModel,
@@ -150,3 +151,4 @@ via_lpn!(StochasticNondeterministicFiniteAutomaton);
 via_lpn!(StochasticDirectlyFollowsModel);
 via_lpn!(StochasticLabelledPetriNet);
 via_lpn!(StochasticProcessTree);
+via_lpn!(NondeterministicFiniteAutomaton);

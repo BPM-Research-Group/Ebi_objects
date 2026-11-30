@@ -53,6 +53,7 @@ pub mod conversions {
     pub mod to_labelled_petri_net;
     pub mod to_language_of_alignments;
     pub mod to_lola_net;
+    pub mod to_nondeterministic_finite_automaton;
     pub mod to_partially_ordered_workflow_language;
     pub mod to_petri_net_markup_language;
     pub mod to_process_tree;
@@ -88,6 +89,7 @@ pub mod ebi_objects {
     pub mod labelled_petri_net;
     pub mod language_of_alignments;
     pub mod lola_net;
+    pub mod nondeterministic_finite_automaton;
     pub mod partially_ordered_workflow_language;
     pub mod petri_net_markup_language;
     pub mod portable_document_format;
@@ -185,6 +187,7 @@ pub use ebi_objects::labelled_petri_net::LabelledPetriNet;
 pub use ebi_objects::labelled_petri_net::TransitionIndex;
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
 pub use ebi_objects::lola_net::LolaNet;
+pub use ebi_objects::nondeterministic_finite_automaton::NondeterministicFiniteAutomaton;
 pub use ebi_objects::partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage;
 pub use ebi_objects::petri_net_markup_language::PetriNetMarkupLanguage;
 pub use ebi_objects::portable_document_format::PortableDocumentFormat;

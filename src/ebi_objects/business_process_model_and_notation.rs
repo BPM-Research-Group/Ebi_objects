@@ -58,6 +58,9 @@ impl Exportable for BusinessProcessModelAndNotation {
             EbiObject::DeterministicFiniteAutomaton(obj) => {
                 BusinessProcessModelAndNotation::try_from(obj)?.export(f)
             }
+            EbiObject::NondeterministicFiniteAutomaton(obj) => {
+                BusinessProcessModelAndNotation::try_from(obj)?.export(f)
+            }
             EbiObject::DirectlyFollowsGraph(obj) => {
                 BusinessProcessModelAndNotation::try_from(obj)?.export(f)
             }

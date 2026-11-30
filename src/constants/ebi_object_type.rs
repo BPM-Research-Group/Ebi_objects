@@ -61,12 +61,15 @@ pub enum EbiObjectType {
     PortableDocumentFormat,
     #[strum(serialize = "partially ordered workflow language")]
     PartiallyOrderedWorkflowLanguage,
+    #[strum(serialize = "non-deterministic finite automaton")]
+    NondeterministicFiniteAutomaton,
 }
 
 impl EbiObjectType {
     pub fn get_article(&self) -> &str {
         match self {
             EbiObjectType::BusinessProcessModelAndNotation => "a",
+            EbiObjectType::NondeterministicFiniteAutomaton => "a",
             EbiObjectType::StochasticBusinessProcessModelAndNotation => "an",
             EbiObjectType::LabelledPetriNet => "a",
             EbiObjectType::StochasticLabelledPetriNet => "a",

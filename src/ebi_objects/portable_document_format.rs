@@ -34,6 +34,7 @@ impl Exportable for PortableDocumentFormat {
                 object.to_pdf()?.export(f)
             }
             EbiObject::DeterministicFiniteAutomaton(object) => object.to_pdf()?.export(f),
+            EbiObject::NondeterministicFiniteAutomaton(object) => object.to_pdf()?.export(f),
             EbiObject::DirectlyFollowsModel(object) => object.to_pdf()?.export(f),
             EbiObject::StochasticDirectlyFollowsModel(object) => object.to_pdf()?.export(f),
             EbiObject::EventLog(_) => Err(anyhow!("cannot export event log as PDF")),

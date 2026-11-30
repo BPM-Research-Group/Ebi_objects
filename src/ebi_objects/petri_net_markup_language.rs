@@ -111,6 +111,9 @@ impl Exportable for PetriNetMarkupLanguage {
             EbiObject::DeterministicFiniteAutomaton(dfa) => {
                 PetriNetMarkupLanguage::from(dfa).export(f)
             }
+            EbiObject::NondeterministicFiniteAutomaton(dfa) => {
+                PetriNetMarkupLanguage::from(dfa).export(f)
+            }
             EbiObject::DirectlyFollowsGraph(dfm) => PetriNetMarkupLanguage::from(dfm).export(f),
             EbiObject::DirectlyFollowsModel(dfm) => PetriNetMarkupLanguage::from(dfm).export(f),
             EbiObject::StochasticDirectlyFollowsModel(dfm) => {

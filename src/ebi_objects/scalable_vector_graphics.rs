@@ -36,6 +36,7 @@ impl Exportable for ScalableVectorGraphics {
                 object.to_svg()?.export(f)
             }
             EbiObject::DeterministicFiniteAutomaton(object) => object.to_svg()?.export(f),
+            EbiObject::NondeterministicFiniteAutomaton(object) => object.to_svg()?.export(f),
             EbiObject::DirectlyFollowsModel(object) => object.to_svg()?.export(f),
             EbiObject::StochasticDirectlyFollowsModel(object) => object.to_svg()?.export(f),
             EbiObject::EventLog(_) => Err(anyhow!("cannot export event log as SVG")),

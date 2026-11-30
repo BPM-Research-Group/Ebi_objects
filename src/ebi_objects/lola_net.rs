@@ -8,8 +8,8 @@ use super::{
     stochastic_process_tree::StochasticProcessTree,
 };
 use crate::{
-    Exportable, Graphable, HasActivityKey, Importable, StochasticNondeterministicFiniteAutomaton,
-    TranslateActivityKey,
+    Exportable, Graphable, HasActivityKey, Importable, NondeterministicFiniteAutomaton,
+    StochasticNondeterministicFiniteAutomaton, TranslateActivityKey,
     constants::ebi_object::EbiObject,
     ebi_objects::partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage,
     traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
@@ -115,6 +115,9 @@ impl Exportable for LolaNet {
             }
             EbiObject::DeterministicFiniteAutomaton(dfa) => {
                 <DeterministicFiniteAutomaton as Into<LolaNet>>::into(dfa).export(f)
+            }
+            EbiObject::NondeterministicFiniteAutomaton(dfa) => {
+                <NondeterministicFiniteAutomaton as Into<LolaNet>>::into(dfa).export(f)
             }
             EbiObject::ProcessTree(tree) => <ProcessTree as Into<LolaNet>>::into(tree).export(f),
             EbiObject::StochasticProcessTree(tree) => {

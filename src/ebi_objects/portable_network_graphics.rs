@@ -33,6 +33,7 @@ impl Exportable for PortableNetworkGraphics {
                 object.to_png()?.export(f)
             }
             EbiObject::DeterministicFiniteAutomaton(object) => object.to_png()?.export(f),
+            EbiObject::NondeterministicFiniteAutomaton(object) => object.to_png()?.export(f),
             EbiObject::DirectlyFollowsModel(object) => object.to_png()?.export(f),
             EbiObject::StochasticDirectlyFollowsModel(object) => object.to_png()?.export(f),
             EbiObject::EventLog(_) => Err(anyhow!("cannot export event log as PNG")),
