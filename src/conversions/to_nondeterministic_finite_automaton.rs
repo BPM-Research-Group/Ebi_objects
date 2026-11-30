@@ -1,7 +1,13 @@
 use crate::{
-    CompressedEventLog, CompressedEventLogTraceAttributes, CompressedEventLogXes, DeterministicFiniteAutomaton, DirectlyFollowsGraph, DirectlyFollowsModel, EventLog, EventLogCsv, EventLogEventAttributes, EventLogOcel, EventLogPython, EventLogTraceAttributes, EventLogXes, FiniteLanguage, FiniteStochasticLanguage, NondeterministicFiniteAutomaton, NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage, StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel, StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
+    CompressedEventLog, CompressedEventLogTraceAttributes, CompressedEventLogXes,
+    DeterministicFiniteAutomaton, DirectlyFollowsGraph, DirectlyFollowsModel, EventLog,
+    EventLogCsv, EventLogEventAttributes, EventLogOcel, EventLogPython, EventLogTraceAttributes,
+    EventLogXes, FiniteLanguage, FiniteStochasticLanguage, NondeterministicFiniteAutomaton,
+    NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage,
+    StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel,
+    StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
 };
-use ebi_bpmn::ebi_arithmetic::Zero;
+use ebi_bpmn::ebi_arithmetic::{Signed, Zero};
 
 impl From<FiniteLanguage> for NondeterministicFiniteAutomaton {
     fn from(value: FiniteLanguage) -> Self {
@@ -47,6 +53,31 @@ from_via_lang!(CompressedEventLogXes);
 from_via_lang!(CompressedEventLog);
 from_via_lang!(CompressedEventLogTraceAttributes);
 
+impl From<StochasticNondeterministicFiniteAutomaton> for NondeterministicFiniteAutomaton {
+    fn from(value: StochasticNondeterministicFiniteAutomaton) -> Self {
+        let StochasticNondeterministicFiniteAutomaton {
+            activities,
+            activity_key,
+            initial_state,
+            sources,
+            targets,
+            termination_probabilities,
+            ..
+        } = value;
+        Self {
+            activity_key,
+            initial_state,
+            sources,
+            targets,
+            activities,
+            final_states: termination_probabilities
+                .into_iter()
+                .map(|f| f.is_positive())
+                .collect(),
+        }
+    }
+}
+
 impl From<DeterministicFiniteAutomaton> for NondeterministicFiniteAutomaton {
     fn from(value: DeterministicFiniteAutomaton) -> Self {
         let DeterministicFiniteAutomaton {
@@ -86,4 +117,3 @@ from_via_dfa!(ProcessTree);
 from_via_dfa!(StochasticProcessTree);
 from_via_dfa!(ProcessTreeMarkupLanguage);
 from_via_dfa!(PartiallyOrderedWorkflowLanguage);
-from_via_dfa!(StochasticNondeterministicFiniteAutomaton);
