@@ -1365,7 +1365,6 @@ pub mod semantics {
     pub fn is_transition_silent(
         tree: &PartiallyOrderedWorkflowLanguage,
         transition: TransitionIndex,
-        _state: &TreeMarking,
     ) -> bool {
         if let Some((_, _, transition_type, _, _, activity)) =
             transition_2_node_type(tree, transition)
