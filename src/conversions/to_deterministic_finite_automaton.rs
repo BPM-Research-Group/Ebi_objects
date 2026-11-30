@@ -1,9 +1,9 @@
 use crate::{
     ActivityKey, ActivityKeyTranslator, AutomatonState, CompressedEventLog, CompressedEventLogXes,
     DirectlyFollowsGraph, DirectlyFollowsModel, EventLogCsv, EventLogOcel, EventLogTraceAttributes,
-    EventLogXes, NumberOfTraces, ProcessTree, ProcessTreeMarkupLanguage,
-    StochasticDirectlyFollowsModel, StochasticNondeterministicFiniteAutomaton,
-    StochasticProcessTree,
+    EventLogXes, NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree,
+    ProcessTreeMarkupLanguage, StochasticDirectlyFollowsModel,
+    StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
     ebi_objects::{
         compressed_event_log_trace_attributes::CompressedEventLogTraceAttributes,
         deterministic_finite_automaton::DeterministicFiniteAutomaton,
@@ -11,6 +11,7 @@ use crate::{
         event_log_python::EventLogPython,
         finite_language::FiniteLanguage,
         finite_stochastic_language::FiniteStochasticLanguage,
+        partially_ordered_workflow_language,
         process_tree::semantics::{
             execute_transition_unchecked, get_enabled_transitions, get_initial_state,
             get_transition_activity, is_final_state,
@@ -266,6 +267,103 @@ macro_rules! via_tree {
 
 via_tree!(StochasticProcessTree);
 via_tree!(ProcessTreeMarkupLanguage);
+
+impl From<PartiallyOrderedWorkflowLanguage> for DeterministicFiniteAutomaton {
+    fn from(tree: PartiallyOrderedWorkflowLanguage) -> Self {
+        log::info!("convert powl to DFA");
+
+        let initial_marking = if let Some(marking) =
+            partially_ordered_workflow_language::semantics::get_initial_state(&tree)
+        {
+            marking
+        } else {
+            //empty language
+            return Self {
+                activity_key: ActivityKey::default(),
+                initial_state: None,
+                sources: vec![],
+                targets: vec![],
+                activities: vec![],
+                final_states: vec![],
+            };
+        };
+
+        let mut result = DeterministicFiniteAutomaton::default();
+        let translator = ActivityKeyTranslator::new(tree.activity_key(), result.activity_key_mut());
+
+        let mut markingset2node = HashMap::<_, _, FnvBuildHasher>::default();
+
+        //initial state
+        let source_node = result.initial_state.unwrap(); //exists by contract of default()
+        let initial_markingset = BTreeSet::from([initial_marking]);
+        markingset2node.insert(initial_markingset.clone(), source_node);
+        let mut queue = VecDeque::new();
+        queue.push_back(initial_markingset);
+
+        while let Some(markingset) = queue.pop_front() {
+            let node = markingset2node[&markingset];
+
+            //gather activity -> marking set (for each activity, the set of markings that can be reached with that activity)
+            let mut activity2markings = HashMap::<_, _, FnvBuildHasher>::default();
+            {
+                let mut inner_queue = VecDeque::default();
+                let mut inner_visited = HashSet::new();
+                inner_queue.extend(markingset.clone());
+                inner_visited.extend(markingset);
+
+                //walk through all markings
+                while let Some(marking) = inner_queue.pop_front() {
+                    if partially_ordered_workflow_language::semantics::is_final_state(
+                        &tree, &marking,
+                    ) {
+                        result.set_final_state(node, true);
+                    } else {
+                        for transition in
+                            partially_ordered_workflow_language::semantics::get_enabled_transitions(
+                                &tree, &marking,
+                            )
+                        {
+                            let mut target_marking = marking.clone();
+                            partially_ordered_workflow_language::semantics::execute_transition(
+                                &tree,
+                                &mut target_marking,
+                                transition,
+                            )
+                            .unwrap(); //by construction, transition is enabled
+
+                            if let Some(activity) = partially_ordered_workflow_language::semantics::get_transition_activity(&tree, transition) {
+                                //labelled activity: insert into resulting map
+                                activity2markings
+                                    .entry(translator.translate_activity(activity))
+                                    .or_insert_with(BTreeSet::new)
+                                    .insert(target_marking);
+                            } else {
+                                //silent step: add to queue
+                                if inner_visited.insert(target_marking.clone()) {
+                                    inner_queue.push_back(target_marking);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            //add the activity -> marking set mapping to the automaton
+            for (activity, markingset) in activity2markings {
+                let target_node = markingset2node
+                    .entry(markingset.clone())
+                    .or_insert_with(|| {
+                        queue.push_back(markingset);
+                        result.add_state()
+                    });
+
+                result.add_transition(node, activity, *target_node).unwrap(); //by construction, this should not fail.
+            }
+        }
+
+        result
+    }
+}
 
 impl From<StochasticNondeterministicFiniteAutomaton> for DeterministicFiniteAutomaton {
     fn from(snfa: StochasticNondeterministicFiniteAutomaton) -> Self {
