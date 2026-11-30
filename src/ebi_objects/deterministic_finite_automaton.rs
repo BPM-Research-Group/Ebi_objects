@@ -299,6 +299,7 @@ impl Exportable for DeterministicFiniteAutomaton {
             EbiObject::EventLogTraceAttributes(log) => Into::<Self>::into(log).export(f),
             EbiObject::EventLogXes(log) => Into::<Self>::into(log).export(f),
             EbiObject::EventLogCsv(log) => Into::<Self>::into(log).export(f),
+            EbiObject::EventLogOcel(log) => Into::<Self>::into(log).export(f),
             EbiObject::StochasticDeterministicFiniteAutomaton(sdfa) => {
                 Into::<Self>::into(sdfa).export(f)
             }
