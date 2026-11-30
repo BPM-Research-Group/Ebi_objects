@@ -433,7 +433,7 @@ pub mod semantics {
     pub fn get_initial_state(
         slang: &FiniteStochasticPartiallyOrderedLanguage,
     ) -> Option<FspolangMarking> {
-        if slang.len() > 0 {
+        if !slang.is_empty() {
             Some(FspolangMarking {
                 trace: None,
                 event_2_executed: bitvec![],
