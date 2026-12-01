@@ -500,20 +500,23 @@ impl Exportable for NondeterministicFiniteAutomaton {
     fn export_from_object(object: crate::EbiObject, f: &mut dyn std::io::Write) -> Result<()> {
         match object {
             EbiObject::NondeterministicFiniteAutomaton(nfa) => nfa.export(f),
-            EbiObject::StochasticNondeterministicFiniteAutomaton(sdfa) => sdfa.export(f),
-            EbiObject::StochasticDeterministicFiniteAutomaton(sdfa) => {
-                Into::<Self>::into(sdfa).export(f)
+            EbiObject::StochasticNondeterministicFiniteAutomaton(sdfa) => {
+                Self::from(sdfa).export(f)
             }
-            EbiObject::FiniteStochasticLanguage(slang) => Into::<Self>::into(slang).export(f),
-            EbiObject::StochasticProcessTree(sptree) => Into::<Self>::into(sptree).export(f),
-            EbiObject::EventLog(log) => Into::<Self>::into(log).export(f),
-            EbiObject::EventLogTraceAttributes(log) => Into::<Self>::into(log).export(f),
-            EbiObject::EventLogXes(log) => Into::<Self>::into(log).export(f),
-            EbiObject::EventLogCsv(log) => Into::<Self>::into(log).export(f),
-            EbiObject::EventLogOcel(log) => Into::<Self>::into(log).export(f),
-            EbiObject::StochasticDirectlyFollowsModel(slang) => Into::<Self>::into(slang).export(f),
+            EbiObject::DeterministicFiniteAutomaton(sdfa) => Self::from(sdfa).export(f),
+            EbiObject::DirectlyFollowsGraph(sdfa) => Self::from(sdfa).export(f),
+            EbiObject::DirectlyFollowsModel(sdfa) => Self::from(sdfa).export(f),
+            EbiObject::StochasticDeterministicFiniteAutomaton(sdfa) => Self::from(sdfa).export(f),
+            EbiObject::FiniteStochasticLanguage(slang) => Self::from(slang).export(f),
+            EbiObject::StochasticProcessTree(sptree) => Self::from(sptree).export(f),
+            EbiObject::EventLog(log) => Self::from(log).export(f),
+            EbiObject::EventLogTraceAttributes(log) => Self::from(log).export(f),
+            EbiObject::EventLogXes(log) => Self::from(log).export(f),
+            EbiObject::EventLogCsv(log) => Self::from(log).export(f),
+            EbiObject::EventLogOcel(log) => Self::from(log).export(f),
+            EbiObject::StochasticDirectlyFollowsModel(slang) => Self::from(slang).export(f),
             _ => Err(anyhow!(
-                "Cannot export {} {} as an SNFA.",
+                "Cannot export {} {} as an NFA.",
                 object.get_type().get_article(),
                 object.get_type()
             )),
