@@ -508,6 +508,7 @@ impl Exportable for NondeterministicFiniteAutomaton {
             EbiObject::DirectlyFollowsModel(sdfa) => Self::from(sdfa).export(f),
             EbiObject::StochasticDeterministicFiniteAutomaton(sdfa) => Self::from(sdfa).export(f),
             EbiObject::FiniteStochasticLanguage(slang) => Self::from(slang).export(f),
+            EbiObject::FiniteLanguage(slang) => Self::from(slang).export(f),
             EbiObject::StochasticProcessTree(sptree) => Self::from(sptree).export(f),
             EbiObject::EventLog(log) => Self::from(log).export(f),
             EbiObject::EventLogTraceAttributes(log) => Self::from(log).export(f),
