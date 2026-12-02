@@ -239,10 +239,12 @@ struct State {
 }
 
 #[cfg(test)]
-mod test{
+mod test {
+    use crate::{
+        EventLogXes, NondeterministicFiniteAutomaton, StochasticDirectlyFollowsModel,
+        strongly_connected_components::StronglyConnectedComponents,
+    };
     use std::fs;
-
-use crate::{EventLogXes, NondeterministicFiniteAutomaton, strongly_connected_components::StronglyConnectedComponents};
 
     #[test]
     fn sccs() {
@@ -250,6 +252,16 @@ use crate::{EventLogXes, NondeterministicFiniteAutomaton, strongly_connected_com
         let log = fin.parse::<EventLogXes>().unwrap();
 
         let nfa = NondeterministicFiniteAutomaton::from(log);
+
+        nfa.strongly_connected_components();
+    }
+
+    #[test]
+    fn sccs_2() {
+        let fin = fs::read_to_string("testfiles/aa-ab-ba.sdfm").unwrap();
+        let sdfm = fin.parse::<StochasticDirectlyFollowsModel>().unwrap();
+
+        let nfa = NondeterministicFiniteAutomaton::from(sdfm);
 
         nfa.strongly_connected_components();
     }

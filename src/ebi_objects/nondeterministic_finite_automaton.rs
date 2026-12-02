@@ -671,9 +671,7 @@ impl AutomatonSemantics for NondeterministicFiniteAutomaton {
         //check the DFA for enabled transitions
         let (_, mut i) = self.binary_search(state, 0, AutomatonState::zero());
         while i < self.sources.len() && self.sources[i] == state {
-            if self.final_states[i] {
-                result.push(i);
-            }
+            result.push(i);
             i += 1;
         }
 
