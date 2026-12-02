@@ -17,7 +17,7 @@ use fnv::FnvBuildHasher;
 
 impl From<FiniteLanguage> for NondeterministicFiniteAutomaton {
     fn from(value: FiniteLanguage) -> Self {
-        log::info!("convert finite stochastic language to SNFA");
+        log::info!("convert finite stochastic language to NFA");
 
         let mut result = Self::new_with_activity_key(value.activity_key.clone());
         if value.number_of_traces().is_zero() {

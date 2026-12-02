@@ -10,7 +10,7 @@ where
     A: AutomatonSemantics,
 {
     fn strongly_connected_components(&self) -> (Vec<Vec<usize>>, Vec<usize>) {
-        strongly_connected_components(self, self.number_of_states())
+        strongly_connected_components(self, self.number_of_states() + 1)
     }
 }
 
@@ -236,4 +236,21 @@ struct State {
     lowlink: Vec<usize>,
     next_internal_id: usize,
     sccs: Vec<Vec<usize>>,
+}
+
+#[cfg(test)]
+mod test{
+    use std::fs;
+
+use crate::{EventLogXes, NondeterministicFiniteAutomaton, strongly_connected_components::StronglyConnectedComponents};
+
+    #[test]
+    fn sccs() {
+        let fin = fs::read_to_string("testfiles/a-b-double.xes").unwrap();
+        let log = fin.parse::<EventLogXes>().unwrap();
+
+        let nfa = NondeterministicFiniteAutomaton::from(log);
+
+        nfa.strongly_connected_components();
+    }
 }
