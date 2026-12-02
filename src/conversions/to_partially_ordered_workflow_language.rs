@@ -260,9 +260,10 @@ fn create_interleaved_child(
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        PartiallyOrderedWorkflowLanguage, ProcessTree,
-        ebi_objects::{
+    use std::fs;
+
+use crate::{
+        PartiallyOrderedWorkflowLanguage, ProcessTree, StochasticProcessTree, ebi_objects::{
             process_tree::{TreeNode, TreeOperator},
             scalable_vector_graphics::ToSVG,
         },
@@ -307,5 +308,13 @@ mod tests {
         let tree = vec![];
         let ptree = ProcessTree::try_from((activity_key, tree)).unwrap();
         let _powl = PartiallyOrderedWorkflowLanguage::from(ptree);
+    }
+
+    #[test]
+    fn sptree_2_powl() {
+        let fin1 = fs::read_to_string("testfiles/all_operators.sptree").unwrap();
+        let tree = fin1.parse::<StochasticProcessTree>().unwrap();
+
+        let _powl = PartiallyOrderedWorkflowLanguage::from(tree);
     }
 }
