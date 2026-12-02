@@ -816,6 +816,7 @@ fn id_to_string(id: &Option<String>) -> String {
     }
 }
 
+/// Represents a node in a Powl tree.
 #[derive(Clone, Debug, EnumIs)]
 pub enum PowlNode {
     Activity {
