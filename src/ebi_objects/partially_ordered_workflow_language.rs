@@ -1311,7 +1311,6 @@ pub mod semantics {
     }
 
     /// Strategy: do not perform any checking and just update the current node as requested.
-    /// However, do not
     pub fn execute_transition(
         tree: &PartiallyOrderedWorkflowLanguage,
         state: &mut TreeMarking,
