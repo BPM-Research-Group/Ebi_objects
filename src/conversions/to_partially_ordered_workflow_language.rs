@@ -262,8 +262,9 @@ fn create_interleaved_child(
 mod tests {
     use std::fs;
 
-use crate::{
-        PartiallyOrderedWorkflowLanguage, ProcessTree, StochasticProcessTree, ebi_objects::{
+    use crate::{
+        PartiallyOrderedWorkflowLanguage, ProcessTree, StochasticProcessTree,
+        ebi_objects::{
             process_tree::{TreeNode, TreeOperator},
             scalable_vector_graphics::ToSVG,
         },

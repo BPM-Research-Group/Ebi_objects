@@ -189,7 +189,9 @@ pub use ebi_objects::labelled_petri_net::TransitionIndex;
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
 pub use ebi_objects::lola_net::LolaNet;
 pub use ebi_objects::nondeterministic_finite_automaton::NondeterministicFiniteAutomaton;
-pub use ebi_objects::partially_ordered_workflow_language::{PartiallyOrderedWorkflowLanguage, PowlNode};
+pub use ebi_objects::partially_ordered_workflow_language::{
+    PartiallyOrderedWorkflowLanguage, PowlNode,
+};
 pub use ebi_objects::petri_net_markup_language::PetriNetMarkupLanguage;
 pub use ebi_objects::portable_document_format::PortableDocumentFormat;
 pub use ebi_objects::portable_network_graphics::PortableNetworkGraphics;

@@ -1,17 +1,17 @@
 use crate::{
     ActivityKey, ActivityKeyTranslator, AutomatonState, CompressedEventLog, CompressedEventLogXes,
     DirectlyFollowsGraph, DirectlyFollowsModel, EventLogCsv, EventLogOcel, EventLogTraceAttributes,
-    EventLogXes, NumberOfTraces,
-    PartiallyOrderedWorkflowLanguage, ProcessTree, ProcessTreeMarkupLanguage,
-    StochasticDirectlyFollowsModel, StochasticNondeterministicFiniteAutomaton,
-    StochasticProcessTree,
+    EventLogXes, NumberOfTraces, PartiallyOrderedWorkflowLanguage, ProcessTree,
+    ProcessTreeMarkupLanguage, StochasticDirectlyFollowsModel,
+    StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
     ebi_objects::{
         compressed_event_log_trace_attributes::CompressedEventLogTraceAttributes,
         deterministic_finite_automaton::DeterministicFiniteAutomaton,
         event_log::EventLog,
         event_log_python::EventLogPython,
         finite_language::FiniteLanguage,
-        finite_stochastic_language::FiniteStochasticLanguage, partially_ordered_workflow_language,
+        finite_stochastic_language::FiniteStochasticLanguage,
+        partially_ordered_workflow_language,
         process_tree::semantics::{
             execute_transition_unchecked, get_enabled_transitions, get_initial_state,
             get_transition_activity, is_final_state,
