@@ -35,7 +35,29 @@ pub struct PartiallyOrderedWorkflowLanguage {
     pub keys: Keys,
 }
 
+impl Default for PartiallyOrderedWorkflowLanguage {
+    fn default() -> Self {
+        Self::new_with_activity_key(ActivityKey::default())
+    }
+}
+
 impl PartiallyOrderedWorkflowLanguage {
+    pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
+        Self {
+            activity_key,
+            tree: vec![],
+            keys: Keys::default(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.tree.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tree.is_empty()
+    }
+
     pub fn number_of_nodes(&self) -> usize {
         self.tree.len()
     }
@@ -152,7 +174,7 @@ impl PartiallyOrderedWorkflowLanguage {
             return false;
         }
 
-        for child in (node + 1)..self.traverse(node) {
+        for child in node..self.traverse(node) {
             if let PowlNode::Activity { activity, .. } = self.tree[child]
                 && activity.is_some()
             {
@@ -161,563 +183,6 @@ impl PartiallyOrderedWorkflowLanguage {
         }
         true
     }
-}
-
-impl Importable for PartiallyOrderedWorkflowLanguage {
-    const FILE_FORMAT_SPECIFICATION_LATEX: &str =
-        "A partially ordered workflow language is a JSON structure.
-        
-        For instance:
-        \\lstinputlisting[language=ebilines, style=boxed]{../testfiles/or_a_b.powl}";
-
-    const IMPORTER_PARAMETERS: &[ImporterParameter] = &[];
-
-    fn import_as_object(
-        reader: &mut dyn std::io::BufRead,
-        parameter_values: &ImporterParameterValues,
-    ) -> Result<EbiObject> {
-        Ok(EbiObject::PartiallyOrderedWorkflowLanguage(Self::import(
-            reader,
-            parameter_values,
-        )?))
-    }
-
-    fn import(reader: &mut dyn std::io::BufRead, _: &ImporterParameterValues) -> Result<Self>
-    where
-        Self: Sized,
-    {
-        let json: Value = serde_json::from_reader(reader)?;
-        let json = json::read_object(&json)
-            .with_context(|| anyhow!("Expected the root element to be an object."))?;
-
-        //verify format
-        if json::read_string_from_object(json, HEADER_FORMAT)? != HEADER_FORMAT_VALUE {
-            return Err(anyhow!(
-                "Expected field `{}` with string value `{}`.",
-                HEADER_FORMAT,
-                HEADER_FORMAT_VALUE
-            ));
-        }
-
-        //verify version
-        if json::read_string_from_object(json, HEADER_FORMAT_VERSION)?
-            != HEADER_FORMAT_VERSION_VALUE
-        {
-            return Err(anyhow!(
-                "Expected field `{}` with string value `{}`.",
-                HEADER_FORMAT_VERSION,
-                HEADER_FORMAT_VERSION_VALUE
-            ));
-        }
-
-        //read root model
-        let json_root_model = json::read_object_from_object(json, "model")
-            .with_context(|| anyhow!("Could not read root model."))?;
-
-        let mut activity_key = ActivityKey::default();
-        let mut keys = Keys::default();
-        let nodes = import_node(json_root_model, &mut activity_key, &mut keys, true)
-            .with_context(|| anyhow!("Reading root model."))?;
-
-        Ok(Self {
-            activity_key,
-            tree: nodes,
-            keys,
-        })
-    }
-}
-from_string!(PartiallyOrderedWorkflowLanguage);
-
-fn import_node(
-    json_model: &Map<String, Value>,
-    activity_key: &mut ActivityKey,
-    keys: &mut Keys,
-    is_root: bool,
-) -> Result<Vec<PowlNode>> {
-    //read id
-    let id = if !is_root {
-        let id = json::read_string_from_object(json_model, "id").with_context(|| {
-            anyhow!("As this model is not at the root, a field `id` is mandatory, but missing.")
-        })?;
-        Some(id.clone())
-    } else {
-        None
-    };
-
-    //read skippable
-    let skippable = json::read_bool_or_null_from_object(json_model, "skippable")?.unwrap_or(false);
-
-    //read repeatable
-    let repeatable =
-        json::read_bool_or_null_from_object(json_model, "repeatable")?.unwrap_or(false);
-
-    //read type
-    match json::read_string_from_object(json_model, "type")
-        .with_context(|| {
-            anyhow!(
-                "{} should have a string field `type`.",
-                id_to_capitalised_string(&id)
-            )
-        })?
-        .as_str()
-    {
-        "activity" => import_activity(
-            json_model,
-            activity_key,
-            id.clone(),
-            skippable,
-            repeatable,
-            keys,
-        )
-        .with_context(|| {
-            anyhow!(
-                "{} is read as an activity model.",
-                id_to_capitalised_string(&id)
-            )
-        }),
-        "partial_order" => import_partial_order(
-            json_model,
-            activity_key,
-            id.clone(),
-            skippable,
-            repeatable,
-            keys,
-        )
-        .with_context(|| {
-            anyhow!(
-                "{} is read as a partial order model.",
-                id_to_capitalised_string(&id)
-            )
-        }),
-        "choice_graph" => import_choice_graph(
-            json_model,
-            activity_key,
-            id.clone(),
-            skippable,
-            repeatable,
-            keys,
-        )
-        .with_context(|| {
-            anyhow!(
-                "{} is read as a choice graph model.",
-                id_to_capitalised_string(&id)
-            )
-        }),
-        x => Err(anyhow!(
-            "{} has a type `{}`, but expected `activity`, `partial_order` or `choice_graph`.",
-            id_to_capitalised_string(&id),
-            x
-        )),
-    }
-}
-
-fn import_activity(
-    json_model: &Map<String, Value>,
-    activity_key: &mut ActivityKey,
-    id: Option<String>,
-    skippable: bool,
-    repeatable: bool,
-    keys: &mut Keys,
-) -> Result<Vec<PowlNode>> {
-    //read the attributes
-    let (name, description, resource, role, cost, lifecycle) = if let Some(json_attributes) =
-        json::read_object_or_null_from_object(json_model, "attributes")?
-    {
-        //read name
-        let name = json::read_string_or_null_from_object(json_attributes, "name")?;
-
-        //read description
-        let description = json::read_string_or_null_from_object(json_attributes, "description")?;
-
-        //read resource
-        let resource = json::read_string_or_null_from_object(json_attributes, "resource")?
-            .map(|x| keys.resource_key.label_to_activity(&x));
-
-        //read role
-        let role = json::read_string_or_null_from_object(json_attributes, "role")?
-            .map(|x| keys.role_key.label_to_activity(&x));
-
-        //read cost
-        let cost = json::read_fraction_or_null_from_object(json_attributes, "cost")?;
-
-        //read lifecycle
-        let lifecycle = json::read_string_or_null_from_object(json_attributes, "lifecycle")?
-            .map(|x| keys.lifecycle_key.label_to_activity(&x));
-
-        (name, description, resource, role, cost, lifecycle)
-    } else {
-        (None, None, None, None, None, None)
-    };
-
-    //read the label
-    let activity = json::read_string_or_null_from_object(json_model, "label")
-        .with_context(|| {
-            anyhow!(
-                "{} has a field `label`, which should be absent or of type string.",
-                id_to_capitalised_string(&id)
-            )
-        })?
-        .map(|label| activity_key.label_to_activity(&label));
-
-    Ok(vec![PowlNode::Activity {
-        id,
-        activity,
-        skippable,
-        repeatable,
-        name,
-        description,
-        role,
-        resource,
-        cost,
-        lifecycle,
-    }])
-}
-
-fn import_partial_order(
-    json_model: &Map<String, Value>,
-    activity_key: &mut ActivityKey,
-    id: Option<String>,
-    skippable: bool,
-    repeatable: bool,
-    keys: &mut Keys,
-) -> Result<Vec<PowlNode>> {
-    //read basic attributes
-    let (name, description) = read_attributes(json_model)
-        .with_context(|| anyhow!("Reading attributes of {}.", id_to_string(&id)))?;
-
-    //read children
-    let (mut children, id_2_index) = read_nodes(json_model, activity_key, keys)
-        .with_context(|| anyhow!("Reading children of node {}.", id_to_string(&id)))?;
-
-    //read edges
-    let mut edges = HashSet::new();
-    for (edge_index, json_edge) in json::read_list_from_object(json_model, "edges")
-        .with_context(|| {
-            anyhow!(
-                "Could not read the field `edges` of {}, which should be a list.",
-                id_to_string(&id)
-            )
-        })?
-        .iter()
-        .enumerate()
-    {
-        //transform to object
-        let json_edge = json::read_object(json_edge).with_context(|| {
-            anyhow!(
-                "Edge {} of {} should be an object.",
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-
-        //read source
-        let source_id = json::read_string_from_object(json_edge, "source")
-            .with_context(|| anyhow!("Expected `source` on edge {}.", edge_index))?;
-        let source = *id_2_index.get(source_id).ok_or_else(|| {
-            anyhow!(
-                "Non-existing source `{}` of edge `{}` of {} found.",
-                source_id,
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-
-        //read target
-        let target_id = json::read_string_from_object(json_edge, "target").with_context(|| {
-            anyhow!(
-                "Could not read string field `target` on edge {} of {}.",
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-        let target = *id_2_index.get(target_id).ok_or_else(|| {
-            anyhow!(
-                "The target `{}` of edge `{}` is not the id of a child model of {}.",
-                target_id,
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-
-        //insert the edge and check that it's not inserted twice
-        if !edges.insert((source, target)) {
-            return Err(anyhow!(
-                "{} has a duplicate edge from `{:?}` to `{:?}`.",
-                id_to_capitalised_string(&id),
-                children[source].id(),
-                children[target].id()
-            ));
-        }
-    }
-    let mut edges = edges.into_iter().collect::<Vec<_>>();
-    edges.sort();
-
-    //find strongly connected components
-    let (sccs, _node_2_scc) = strongly_connected_components(&edges, children.len());
-
-    //detect cycles
-    if let Some(scc) = sccs.iter().find(|scc| scc.len() >= 2) {
-        //cycle detected
-        return Err(anyhow!(
-            "{} is a partial order and contains a cycle of its children {:?}.",
-            id_to_capitalised_string(&id),
-            scc
-        ));
-    }
-
-    //TODO: detect transitive duplication
-
-    children.insert(
-        0,
-        PowlNode::PartialOrder {
-            id,
-            number_of_children: id_2_index.len(),
-            edges,
-            skippable,
-            repeatable,
-            name,
-            description,
-        },
-    );
-    Ok(children)
-}
-
-fn import_choice_graph(
-    json_model: &Map<String, Value>,
-    activity_key: &mut ActivityKey,
-    id: Option<String>,
-    skippable: bool,
-    repeatable: bool,
-    keys: &mut Keys,
-) -> Result<Vec<PowlNode>> {
-    //read basic attributes
-    let (name, description) = read_attributes(json_model)
-        .with_context(|| anyhow!("Reading attributes of {}.", id_to_string(&id)))?;
-
-    //read children
-    let (mut children, id_2_index) = read_nodes(json_model, activity_key, keys)
-        .with_context(|| anyhow!("Reading nodes of {}.", id_to_string(&id)))?;
-
-    //check for reserved ids
-    if id_2_index.contains_key("@start") {
-        return Err(anyhow!(
-            "The id `@start` is reserved but is used for a sub-model of {}.",
-            id_to_string(&id)
-        ));
-    }
-    if id_2_index.contains_key("@end") {
-        return Err(anyhow!(
-            "The id `@end` is reserved but is used for a sub-model of {}.",
-            id_to_string(&id)
-        ));
-    }
-
-    //read edges
-    let mut edges = HashSet::new();
-    let mut start_nodes = HashSet::new();
-    let mut end_nodes = HashSet::new();
-    for (edge_index, json_edge) in json::read_list_from_object(json_model, "edges")
-        .with_context(|| {
-            anyhow!(
-                "{} must have a list field `edges`.",
-                id_to_capitalised_string(&id)
-            )
-        })?
-        .iter()
-        .enumerate()
-    {
-        //transform to object
-        let json_edge = json::read_object(json_edge).with_context(|| {
-            anyhow!(
-                "Edge {} of {} should be an object.",
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-
-        //read source
-        let source_id = json::read_string_from_object(json_edge, "source").with_context(|| {
-            anyhow!(
-                "Edge {} of {} should have a string field `source`.",
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-        let source = if source_id == "@start" {
-            None
-        } else {
-            Some(*id_2_index.get(source_id).ok_or_else(|| {
-                anyhow!(
-                    "Edge {} of {} has a source `{}` which was not found as a child of {}.",
-                    edge_index,
-                    id_to_string(&id),
-                    source_id,
-                    id_to_string(&id)
-                )
-            })?)
-        };
-
-        //read target
-        let target_id = json::read_string_from_object(json_edge, "target").with_context(|| {
-            anyhow!(
-                "Edge {} of {} should have a string field `target`.",
-                edge_index,
-                id_to_string(&id)
-            )
-        })?;
-        let target = if target_id == "@end" {
-            None
-        } else {
-            Some(*id_2_index.get(target_id).ok_or_else(|| {
-                anyhow!(
-                    "Edge {} of {} has a target `{}` which was not found as a child of {}.",
-                    edge_index,
-                    id_to_string(&id),
-                    target_id,
-                    id_to_string(&id)
-                )
-            })?)
-        };
-
-        match (source, target) {
-            (None, None) => {
-                return Err(anyhow!(
-                    "{} has an edge from start to end.",
-                    id_to_capitalised_string(&id)
-                ));
-            }
-            (None, Some(target)) => {
-                //start edge
-
-                //insert the edge and check that it's not inserted twice
-                if !start_nodes.insert(target) {
-                    return Err(anyhow!(
-                        "{} has a duplicate start edge to {}.",
-                        id_to_capitalised_string(&id),
-                        id_to_string(&children[target].id().cloned()),
-                    ));
-                }
-            }
-            (Some(source), None) => {
-                //start edge
-
-                //insert the edge and check that it's not inserted twice
-                if !end_nodes.insert(source) {
-                    return Err(anyhow!(
-                        "{} has a duplicate end edge from {}.",
-                        id_to_capitalised_string(&id),
-                        id_to_string(&children[source].id().cloned()),
-                    ));
-                }
-            }
-            (Some(source), Some(target)) => {
-                //normal edge
-
-                //check for self-edges
-                if source == target {
-                    return Err(anyhow!(
-                        "A self-edge from and to `{}` was found in {}.",
-                        source_id,
-                        id_to_string(&id)
-                    ));
-                }
-
-                //insert the edge and check that it's not inserted twice
-                if !edges.insert((source, target)) {
-                    return Err(anyhow!(
-                        "Edge from {} to {} is duplicate in node {}.",
-                        id_to_string(&children[source].id().cloned()),
-                        id_to_string(&children[target].id().cloned()),
-                        id_to_string(&id)
-                    ));
-                }
-            }
-        }
-    }
-    let mut edges = edges.into_iter().collect::<Vec<_>>();
-    edges.sort();
-    let mut start_nodes = start_nodes.into_iter().collect::<Vec<_>>();
-    start_nodes.sort();
-    let mut end_nodes = end_nodes.into_iter().collect::<Vec<_>>();
-    end_nodes.sort();
-
-    //check connectivity
-
-    children.insert(
-        0,
-        PowlNode::ChoiceGraph {
-            id,
-            number_of_children: id_2_index.len(),
-            edges,
-            start_children: start_nodes,
-            end_children: end_nodes,
-            skippable,
-            repeatable,
-            name,
-            description,
-        },
-    );
-    Ok(children)
-}
-
-fn read_attributes(json_model: &Map<String, Value>) -> Result<(Option<String>, Option<String>)> {
-    //read the attributes
-    if let Some(json_attributes) = json::read_object_or_null_from_object(json_model, "attributes")?
-    {
-        //read name
-        let name = json::read_string_or_null_from_object(json_attributes, "name")?;
-
-        //read description
-        let description = json::read_string_or_null_from_object(json_attributes, "description")?;
-
-        Ok((name, description))
-    } else {
-        Ok((None, None))
-    }
-}
-
-fn read_nodes(
-    json_model: &Map<String, Value>,
-    activity_key: &mut ActivityKey,
-    keys: &mut Keys,
-) -> Result<(Vec<PowlNode>, HashMap<String, usize, FnvBuildHasher>)> {
-    let mut id_2_index = HashMap::<_, _, FnvBuildHasher>::default();
-    let mut nodes: Vec<PowlNode> = vec![];
-    for (node_index, json_node) in json::read_list_from_object(json_model, "nodes")
-        .with_context(|| anyhow!("Reading `nodes` as a list."))?
-        .iter()
-        .enumerate()
-    {
-        //transform to object
-        let json_node = json::read_object(json_node)
-            .with_context(|| anyhow!("For node {}, expected an object.", node_index))?;
-
-        //recurse
-        let child: Vec<PowlNode> = import_node(json_node, activity_key, keys, false)
-            .with_context(|| anyhow!("Reading node {}.", node_index))?;
-
-        let child_id = child[0]
-            .id()
-            .ok_or_else(|| anyhow!("Non-root model {} has no id.", node_index))?
-            .clone();
-
-        //keep track of id
-        if let Some(old_id) = id_2_index.insert(child_id, node_index) {
-            //id seen twice
-            return Err(anyhow!(
-                "The id `{}` was seen twice in the same model.",
-                nodes[old_id].id().unwrap()
-            ));
-        }
-
-        nodes.extend(child);
-    }
-
-    if nodes.len() < 2 {
-        return Err(anyhow!("The model has fewer than two children."));
-    }
-
-    Ok((nodes, id_2_index))
 }
 
 impl TranslateActivityKey for PartiallyOrderedWorkflowLanguage {
@@ -781,41 +246,6 @@ impl Graphable for PartiallyOrderedWorkflowLanguage {
     }
 }
 
-impl Exportable for PartiallyOrderedWorkflowLanguage {
-    fn export_from_object(object: EbiObject, f: &mut dyn std::io::Write) -> Result<()> {
-        match object {
-            EbiObject::PartiallyOrderedWorkflowLanguage(powl) => powl.export(f),
-            EbiObject::ProcessTree(tree) => Self::from(tree).export(f),
-            EbiObject::StochasticProcessTree(tree) => Self::from(tree).export(f),
-            _ => Err(anyhow!(
-                "Cannot export {} {} as a partially ordered workflow language.",
-                object.get_type().get_article(),
-                object.get_type()
-            )),
-        }
-    }
-
-    fn export(&self, f: &mut dyn std::io::Write) -> Result<()> {
-        Ok(write!(f, "{}", self)?)
-    }
-}
-
-fn id_to_capitalised_string(id: &Option<String>) -> String {
-    if let Some(id) = id {
-        format!("Node {}", id)
-    } else {
-        "The root node".to_string()
-    }
-}
-
-fn id_to_string(id: &Option<String>) -> String {
-    if let Some(id) = id {
-        format!("node `{}`", id)
-    } else {
-        "the root node".to_string()
-    }
-}
-
 /// Represents a node in a Powl tree.
 #[derive(Clone, Debug, EnumIs)]
 pub enum PowlNode {
@@ -862,6 +292,7 @@ pub enum PowlNode {
 }
 
 impl PowlNode {
+    /// Returns the identifier of the node.
     pub fn id(&self) -> Option<&String> {
         match self {
             PowlNode::Activity { id, .. }
@@ -888,165 +319,6 @@ impl PowlNode {
             | PowlNode::ChoiceGraph { skippable, .. }
             | PowlNode::PartialOrder { skippable, .. } => *skippable = s,
         }
-    }
-
-    pub fn to_json(&self, powl: &PartiallyOrderedWorkflowLanguage, node_index: usize) -> Value {
-        let mut result = Map::new();
-        match self {
-            PowlNode::Activity {
-                id,
-                activity,
-                resource,
-                role,
-                cost,
-                lifecycle,
-                skippable,
-                repeatable,
-                name,
-                description,
-            } => {
-                result.insert("type".to_string(), json!("activity"));
-
-                write_common(&mut result, id, skippable, repeatable);
-
-                result.insert(
-                    "label".to_string(),
-                    if let Some(activity) = activity {
-                        json!(powl.activity_key.activity_to_label(activity))
-                    } else {
-                        Value::Null
-                    },
-                );
-
-                {
-                    let mut attributes = Map::new();
-
-                    if let Some(name) = name {
-                        attributes.insert("name".to_string(), json!(name));
-                    }
-
-                    if let Some(description) = description {
-                        attributes.insert("description".to_string(), json!(description));
-                    }
-
-                    if let Some(cost) = cost {
-                        attributes.insert("cost".to_string(), Value::String(cost.to_string()));
-                    }
-
-                    if let Some(lifecycle) = lifecycle {
-                        attributes.insert(
-                            "lifecycle".to_string(),
-                            json!(&powl.keys.lifecycle_key.activity_to_label(lifecycle)),
-                        );
-                    }
-
-                    if let Some(resource) = resource {
-                        attributes.insert(
-                            "resource".to_string(),
-                            json!(&powl.keys.resource_key.activity_to_label(resource)),
-                        );
-                    }
-
-                    if let Some(role) = role {
-                        attributes.insert(
-                            "role".to_string(),
-                            json!(&powl.keys.role_key.activity_to_label(role)),
-                        );
-                    }
-
-                    if !attributes.is_empty() {
-                        result.insert("attributes".to_string(), Value::Object(attributes));
-                    }
-                }
-            }
-            PowlNode::PartialOrder {
-                id,
-                number_of_children: _,
-                edges,
-                skippable,
-                repeatable,
-                name,
-                description,
-            } => {
-                result.insert("type".to_string(), json!("partial_order"));
-
-                write_common(&mut result, id, skippable, repeatable);
-
-                write_attributes(&mut result, name, description);
-
-                write_children(&mut result, powl, node_index);
-
-                result.insert(
-                    "edges".to_string(),
-                    json!(
-                        edges
-                            .iter()
-                            .map(|(source_local_index, target_local_index)| {
-                                let source =
-                                    &powl.tree[powl.get_child(node_index, *source_local_index)];
-                                let target =
-                                    &powl.tree[powl.get_child(node_index, *target_local_index)];
-                                json!({
-                                    "source": json!(source.id()),
-                                    "target": json!(target.id())
-                                })
-                            })
-                            .collect::<Vec<_>>()
-                    ),
-                );
-            }
-            PowlNode::ChoiceGraph {
-                id,
-                number_of_children: _,
-                edges,
-                start_children,
-                end_children,
-                skippable,
-                repeatable,
-                name,
-                description,
-            } => {
-                result.insert("type".to_string(), json!("choice_graph"));
-
-                write_common(&mut result, id, skippable, repeatable);
-
-                write_attributes(&mut result, name, description);
-
-                write_children(&mut result, powl, node_index);
-
-                //edges
-                let mut json_edges = edges
-                    .iter()
-                    .map(|(source_local_index, target_local_index)| {
-                        let source = &powl.tree[powl.get_child(node_index, *source_local_index)];
-                        let target = &powl.tree[powl.get_child(node_index, *target_local_index)];
-                        json!({
-                            "source": json!(source.id()),
-                            "target": json!(target.id())
-                        })
-                    })
-                    .collect::<Vec<_>>();
-                //start edges
-                json_edges.extend(start_children.iter().map(|target_local_index| {
-                    let target = &powl.tree[powl.get_child(node_index, *target_local_index)];
-                    json!({
-                        "source": "@start",
-                        "target": json!(target.id())
-                    })
-                }));
-                //end edges
-                json_edges.extend(end_children.iter().map(|source_local_index| {
-                    let source = &powl.tree[powl.get_child(node_index, *source_local_index)];
-                    json!({
-                        "source": json!(source.id()),
-                        "target": "@end"
-                    })
-                }));
-                result.insert("edges".to_string(), json!(json_edges));
-            }
-        };
-
-        Value::Object(result)
     }
 
     pub fn to_dot(
@@ -1174,62 +446,6 @@ impl PowlNode {
             }
         }
     }
-}
-
-fn write_common(
-    result: &mut Map<String, Value>,
-    id: &Option<String>,
-    skippable: &bool,
-    repeatable: &bool,
-) {
-    if let Some(id) = id {
-        result.insert("id".to_string(), Value::String(id.to_string()));
-    }
-
-    if *skippable {
-        result.insert("skippable".to_string(), Value::Bool(*skippable));
-    }
-
-    if *repeatable {
-        result.insert("repeatable".to_string(), Value::Bool(*repeatable));
-    }
-}
-
-fn write_attributes(
-    result: &mut Map<String, Value>,
-    name: &Option<String>,
-    description: &Option<String>,
-) {
-    {
-        let mut attributes = Map::new();
-
-        if let Some(name) = name {
-            attributes.insert("name".to_string(), json!(name));
-        }
-
-        if let Some(description) = description {
-            attributes.insert("description".to_string(), json!(description));
-        }
-
-        if !attributes.is_empty() {
-            result.insert("attributes".to_string(), Value::Object(attributes));
-        }
-    }
-}
-
-fn write_children(
-    result: &mut Map<String, Value>,
-    powl: &PartiallyOrderedWorkflowLanguage,
-    node_index: usize,
-) {
-    result.insert(
-        "nodes".to_string(),
-        json!(
-            powl.get_children(node_index)
-                .map(|child_index| powl.tree[child_index].to_json(powl, child_index))
-                .collect::<Vec<_>>()
-        ),
-    );
 }
 
 pub struct PowlChildrenIterator<'a> {
@@ -1688,6 +904,862 @@ pub mod semantics {
                 None,
             ),
         })
+    }
+}
+
+pub mod import {
+    use crate::{
+        EbiObject, Importable, PartiallyOrderedWorkflowLanguage, PowlNode,
+        anyhow::{Result, anyhow},
+        ebi_objects::partially_ordered_workflow_language::{
+            HEADER_FORMAT, HEADER_FORMAT_VALUE, HEADER_FORMAT_VERSION, HEADER_FORMAT_VERSION_VALUE,
+            Keys,
+        },
+        json,
+        strongly_connected_components::strongly_connected_components,
+        traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
+    };
+    use anyhow::Context;
+    use ebi_activity_key::ActivityKey;
+    use fnv::FnvBuildHasher;
+    use serde_json::{Map, Value};
+    use std::collections::{HashMap, HashSet};
+
+    impl Importable for PartiallyOrderedWorkflowLanguage {
+        const FILE_FORMAT_SPECIFICATION_LATEX: &str =
+            "A partially ordered workflow language is a JSON structure.
+        
+        For instance:
+        \\lstinputlisting[language=ebilines, style=boxed]{../testfiles/or_a_b.powl}";
+
+        const IMPORTER_PARAMETERS: &[ImporterParameter] = &[];
+
+        fn import_as_object(
+            reader: &mut dyn std::io::BufRead,
+            parameter_values: &ImporterParameterValues,
+        ) -> Result<EbiObject> {
+            Ok(EbiObject::PartiallyOrderedWorkflowLanguage(Self::import(
+                reader,
+                parameter_values,
+            )?))
+        }
+
+        fn import(reader: &mut dyn std::io::BufRead, _: &ImporterParameterValues) -> Result<Self>
+        where
+            Self: Sized,
+        {
+            let json: Value = serde_json::from_reader(reader)?;
+            let json = json::read_object(&json)
+                .with_context(|| anyhow!("Expected the root element to be an object."))?;
+
+            //verify format
+            if json::read_string_from_object(json, HEADER_FORMAT)? != HEADER_FORMAT_VALUE {
+                return Err(anyhow!(
+                    "Expected field `{}` with string value `{}`.",
+                    HEADER_FORMAT,
+                    HEADER_FORMAT_VALUE
+                ));
+            }
+
+            //verify version
+            if json::read_string_from_object(json, HEADER_FORMAT_VERSION)?
+                != HEADER_FORMAT_VERSION_VALUE
+            {
+                return Err(anyhow!(
+                    "Expected field `{}` with string value `{}`.",
+                    HEADER_FORMAT_VERSION,
+                    HEADER_FORMAT_VERSION_VALUE
+                ));
+            }
+
+            //read root model
+            let json_root_model = json::read_object_from_object(json, "model")
+                .with_context(|| anyhow!("Could not read root model."))?;
+
+            let mut activity_key = ActivityKey::default();
+            let mut keys = Keys::default();
+            let nodes = import_node(json_root_model, &mut activity_key, &mut keys, true)
+                .with_context(|| anyhow!("Reading root model."))?;
+
+            Ok(Self {
+                activity_key,
+                tree: nodes,
+                keys,
+            })
+        }
+    }
+    from_string!(PartiallyOrderedWorkflowLanguage);
+
+    fn import_node(
+        json_model: &Map<String, Value>,
+        activity_key: &mut ActivityKey,
+        keys: &mut Keys,
+        is_root: bool,
+    ) -> Result<Vec<PowlNode>> {
+        //read id
+        let id = if !is_root {
+            let id = json::read_string_from_object(json_model, "id").with_context(|| {
+                anyhow!("As this model is not at the root, a field `id` is mandatory, but missing.")
+            })?;
+            Some(id.clone())
+        } else {
+            None
+        };
+
+        //read skippable
+        let skippable =
+            json::read_bool_or_null_from_object(json_model, "skippable")?.unwrap_or(false);
+
+        //read repeatable
+        let repeatable =
+            json::read_bool_or_null_from_object(json_model, "repeatable")?.unwrap_or(false);
+
+        //read type
+        match json::read_string_from_object(json_model, "type")
+            .with_context(|| {
+                anyhow!(
+                    "{} should have a string field `type`.",
+                    id_to_capitalised_string(&id)
+                )
+            })?
+            .as_str()
+        {
+            "activity" => import_activity(
+                json_model,
+                activity_key,
+                id.clone(),
+                skippable,
+                repeatable,
+                keys,
+            )
+            .with_context(|| {
+                anyhow!(
+                    "{} is read as an activity model.",
+                    id_to_capitalised_string(&id)
+                )
+            }),
+            "partial_order" => import_partial_order(
+                json_model,
+                activity_key,
+                id.clone(),
+                skippable,
+                repeatable,
+                keys,
+            )
+            .with_context(|| {
+                anyhow!(
+                    "{} is read as a partial order model.",
+                    id_to_capitalised_string(&id)
+                )
+            }),
+            "choice_graph" => import_choice_graph(
+                json_model,
+                activity_key,
+                id.clone(),
+                skippable,
+                repeatable,
+                keys,
+            )
+            .with_context(|| {
+                anyhow!(
+                    "{} is read as a choice graph model.",
+                    id_to_capitalised_string(&id)
+                )
+            }),
+            x => Err(anyhow!(
+                "{} has a type `{}`, but expected `activity`, `partial_order` or `choice_graph`.",
+                id_to_capitalised_string(&id),
+                x
+            )),
+        }
+    }
+
+    fn import_activity(
+        json_model: &Map<String, Value>,
+        activity_key: &mut ActivityKey,
+        id: Option<String>,
+        skippable: bool,
+        repeatable: bool,
+        keys: &mut Keys,
+    ) -> Result<Vec<PowlNode>> {
+        //read the attributes
+        let (name, description, resource, role, cost, lifecycle) = if let Some(json_attributes) =
+            json::read_object_or_null_from_object(json_model, "attributes")?
+        {
+            //read name
+            let name = json::read_string_or_null_from_object(json_attributes, "name")?;
+
+            //read description
+            let description =
+                json::read_string_or_null_from_object(json_attributes, "description")?;
+
+            //read resource
+            let resource = json::read_string_or_null_from_object(json_attributes, "resource")?
+                .map(|x| keys.resource_key.label_to_activity(&x));
+
+            //read role
+            let role = json::read_string_or_null_from_object(json_attributes, "role")?
+                .map(|x| keys.role_key.label_to_activity(&x));
+
+            //read cost
+            let cost = json::read_fraction_or_null_from_object(json_attributes, "cost")?;
+
+            //read lifecycle
+            let lifecycle = json::read_string_or_null_from_object(json_attributes, "lifecycle")?
+                .map(|x| keys.lifecycle_key.label_to_activity(&x));
+
+            (name, description, resource, role, cost, lifecycle)
+        } else {
+            (None, None, None, None, None, None)
+        };
+
+        //read the label
+        let activity = json::read_string_or_null_from_object(json_model, "label")
+            .with_context(|| {
+                anyhow!(
+                    "{} has a field `label`, which should be absent or of type string.",
+                    id_to_capitalised_string(&id)
+                )
+            })?
+            .map(|label| activity_key.label_to_activity(&label));
+
+        Ok(vec![PowlNode::Activity {
+            id,
+            activity,
+            skippable,
+            repeatable,
+            name,
+            description,
+            role,
+            resource,
+            cost,
+            lifecycle,
+        }])
+    }
+
+    fn import_partial_order(
+        json_model: &Map<String, Value>,
+        activity_key: &mut ActivityKey,
+        id: Option<String>,
+        skippable: bool,
+        repeatable: bool,
+        keys: &mut Keys,
+    ) -> Result<Vec<PowlNode>> {
+        //read basic attributes
+        let (name, description) = read_attributes(json_model)
+            .with_context(|| anyhow!("Reading attributes of {}.", id_to_string(&id)))?;
+
+        //read children
+        let (mut children, id_2_index) = read_nodes(json_model, activity_key, keys)
+            .with_context(|| anyhow!("Reading children of node {}.", id_to_string(&id)))?;
+
+        //read edges
+        let mut edges = HashSet::new();
+        for (edge_index, json_edge) in json::read_list_from_object(json_model, "edges")
+            .with_context(|| {
+                anyhow!(
+                    "Could not read the field `edges` of {}, which should be a list.",
+                    id_to_string(&id)
+                )
+            })?
+            .iter()
+            .enumerate()
+        {
+            //transform to object
+            let json_edge = json::read_object(json_edge).with_context(|| {
+                anyhow!(
+                    "Edge {} of {} should be an object.",
+                    edge_index,
+                    id_to_string(&id)
+                )
+            })?;
+
+            //read source
+            let source_id = json::read_string_from_object(json_edge, "source")
+                .with_context(|| anyhow!("Expected `source` on edge {}.", edge_index))?;
+            let source = *id_2_index.get(source_id).ok_or_else(|| {
+                anyhow!(
+                    "Non-existing source `{}` of edge `{}` of {} found.",
+                    source_id,
+                    edge_index,
+                    id_to_string(&id)
+                )
+            })?;
+
+            //read target
+            let target_id =
+                json::read_string_from_object(json_edge, "target").with_context(|| {
+                    anyhow!(
+                        "Could not read string field `target` on edge {} of {}.",
+                        edge_index,
+                        id_to_string(&id)
+                    )
+                })?;
+            let target = *id_2_index.get(target_id).ok_or_else(|| {
+                anyhow!(
+                    "The target `{}` of edge `{}` is not the id of a child model of {}.",
+                    target_id,
+                    edge_index,
+                    id_to_string(&id)
+                )
+            })?;
+
+            //check for self-edges
+            if source == target {
+                return Err(anyhow!(
+                    "Edge `{}` to/from {} is a self-edge.",
+                    edge_index,
+                    id_to_string(&id)
+                ));
+            }
+
+            //insert the edge and check that it's not inserted twice
+            if !edges.insert((source, target)) {
+                return Err(anyhow!(
+                    "{} has a duplicate edge from `{:?}` to `{:?}`.",
+                    id_to_capitalised_string(&id),
+                    children[source].id(),
+                    children[target].id()
+                ));
+            }
+        }
+        let mut edges = edges.into_iter().collect::<Vec<_>>();
+        edges.sort();
+
+        //find strongly connected components
+        let (sccs, _node_2_scc) = strongly_connected_components(&edges, children.len());
+
+        //detect cycles
+        if let Some(scc) = sccs.iter().find(|scc| scc.len() >= 2) {
+            //cycle detected
+            return Err(anyhow!(
+                "{} is a partial order and contains a cycle of its children {:?}.",
+                id_to_capitalised_string(&id),
+                scc
+            ));
+        }
+
+        //TODO: detect transitive duplication
+
+        children.insert(
+            0,
+            PowlNode::PartialOrder {
+                id,
+                number_of_children: id_2_index.len(),
+                edges,
+                skippable,
+                repeatable,
+                name,
+                description,
+            },
+        );
+        Ok(children)
+    }
+
+    fn import_choice_graph(
+        json_model: &Map<String, Value>,
+        activity_key: &mut ActivityKey,
+        id: Option<String>,
+        skippable: bool,
+        repeatable: bool,
+        keys: &mut Keys,
+    ) -> Result<Vec<PowlNode>> {
+        //read basic attributes
+        let (name, description) = read_attributes(json_model)
+            .with_context(|| anyhow!("Reading attributes of {}.", id_to_string(&id)))?;
+
+        //read children
+        let (mut children, id_2_index) = read_nodes(json_model, activity_key, keys)
+            .with_context(|| anyhow!("Reading nodes of {}.", id_to_string(&id)))?;
+
+        //check for reserved ids
+        if id_2_index.contains_key("@start") {
+            return Err(anyhow!(
+                "The id `@start` is reserved but is used for a sub-model of {}.",
+                id_to_string(&id)
+            ));
+        }
+        if id_2_index.contains_key("@end") {
+            return Err(anyhow!(
+                "The id `@end` is reserved but is used for a sub-model of {}.",
+                id_to_string(&id)
+            ));
+        }
+
+        //read edges
+        let mut edges = HashSet::new();
+        let mut start_nodes = HashSet::new();
+        let mut end_nodes = HashSet::new();
+        for (edge_index, json_edge) in json::read_list_from_object(json_model, "edges")
+            .with_context(|| {
+                anyhow!(
+                    "{} must have a list field `edges`.",
+                    id_to_capitalised_string(&id)
+                )
+            })?
+            .iter()
+            .enumerate()
+        {
+            //transform to object
+            let json_edge = json::read_object(json_edge).with_context(|| {
+                anyhow!(
+                    "Edge {} of {} should be an object.",
+                    edge_index,
+                    id_to_string(&id)
+                )
+            })?;
+
+            //read source
+            let source_id =
+                json::read_string_from_object(json_edge, "source").with_context(|| {
+                    anyhow!(
+                        "Edge {} of {} should have a string field `source`.",
+                        edge_index,
+                        id_to_string(&id)
+                    )
+                })?;
+            let source = if source_id == "@start" {
+                None
+            } else {
+                Some(*id_2_index.get(source_id).ok_or_else(|| {
+                    anyhow!(
+                        "Edge {} of {} has a source `{}` which was not found as a child of {}.",
+                        edge_index,
+                        id_to_string(&id),
+                        source_id,
+                        id_to_string(&id)
+                    )
+                })?)
+            };
+
+            //read target
+            let target_id =
+                json::read_string_from_object(json_edge, "target").with_context(|| {
+                    anyhow!(
+                        "Edge {} of {} should have a string field `target`.",
+                        edge_index,
+                        id_to_string(&id)
+                    )
+                })?;
+            let target = if target_id == "@end" {
+                None
+            } else {
+                Some(*id_2_index.get(target_id).ok_or_else(|| {
+                    anyhow!(
+                        "Edge {} of {} has a target `{}` which was not found as a child of {}.",
+                        edge_index,
+                        id_to_string(&id),
+                        target_id,
+                        id_to_string(&id)
+                    )
+                })?)
+            };
+
+            match (source, target) {
+                (None, None) => {
+                    return Err(anyhow!(
+                        "{} has an edge from start to end.",
+                        id_to_capitalised_string(&id)
+                    ));
+                }
+                (None, Some(target)) => {
+                    //start edge
+
+                    //insert the edge and check that it's not inserted twice
+                    if !start_nodes.insert(target) {
+                        return Err(anyhow!(
+                            "{} has a duplicate start edge to {}.",
+                            id_to_capitalised_string(&id),
+                            id_to_string(&children[target].id().cloned()),
+                        ));
+                    }
+                }
+                (Some(source), None) => {
+                    //start edge
+
+                    //insert the edge and check that it's not inserted twice
+                    if !end_nodes.insert(source) {
+                        return Err(anyhow!(
+                            "{} has a duplicate end edge from {}.",
+                            id_to_capitalised_string(&id),
+                            id_to_string(&children[source].id().cloned()),
+                        ));
+                    }
+                }
+                (Some(source), Some(target)) => {
+                    //normal edge
+
+                    //check for self-edges
+                    if source == target {
+                        return Err(anyhow!(
+                            "A self-edge from and to `{}` was found in {}.",
+                            source_id,
+                            id_to_string(&id)
+                        ));
+                    }
+
+                    //insert the edge and check that it's not inserted twice
+                    if !edges.insert((source, target)) {
+                        return Err(anyhow!(
+                            "Edge from {} to {} is duplicate in node {}.",
+                            id_to_string(&children[source].id().cloned()),
+                            id_to_string(&children[target].id().cloned()),
+                            id_to_string(&id)
+                        ));
+                    }
+                }
+            }
+        }
+        let mut edges = edges.into_iter().collect::<Vec<_>>();
+        edges.sort();
+        let mut start_nodes = start_nodes.into_iter().collect::<Vec<_>>();
+        start_nodes.sort();
+        let mut end_nodes = end_nodes.into_iter().collect::<Vec<_>>();
+        end_nodes.sort();
+
+        //check connectivity
+
+        children.insert(
+            0,
+            PowlNode::ChoiceGraph {
+                id,
+                number_of_children: id_2_index.len(),
+                edges,
+                start_children: start_nodes,
+                end_children: end_nodes,
+                skippable,
+                repeatable,
+                name,
+                description,
+            },
+        );
+        Ok(children)
+    }
+
+    fn read_attributes(
+        json_model: &Map<String, Value>,
+    ) -> Result<(Option<String>, Option<String>)> {
+        //read the attributes
+        if let Some(json_attributes) =
+            json::read_object_or_null_from_object(json_model, "attributes")?
+        {
+            //read name
+            let name = json::read_string_or_null_from_object(json_attributes, "name")?;
+
+            //read description
+            let description =
+                json::read_string_or_null_from_object(json_attributes, "description")?;
+
+            Ok((name, description))
+        } else {
+            Ok((None, None))
+        }
+    }
+
+    fn read_nodes(
+        json_model: &Map<String, Value>,
+        activity_key: &mut ActivityKey,
+        keys: &mut Keys,
+    ) -> Result<(Vec<PowlNode>, HashMap<String, usize, FnvBuildHasher>)> {
+        let mut id_2_index = HashMap::<_, _, FnvBuildHasher>::default();
+        let mut nodes: Vec<PowlNode> = vec![];
+        for (node_index, json_node) in json::read_list_from_object(json_model, "nodes")
+            .with_context(|| anyhow!("Reading `nodes` as a list."))?
+            .iter()
+            .enumerate()
+        {
+            //transform to object
+            let json_node = json::read_object(json_node)
+                .with_context(|| anyhow!("For node {}, expected an object.", node_index))?;
+
+            //recurse
+            let child: Vec<PowlNode> = import_node(json_node, activity_key, keys, false)
+                .with_context(|| anyhow!("Reading node {}.", node_index))?;
+
+            let child_id = child[0]
+                .id()
+                .ok_or_else(|| anyhow!("Non-root model {} has no id.", node_index))?
+                .clone();
+
+            //keep track of id
+            if let Some(old_id) = id_2_index.insert(child_id, node_index) {
+                //id seen twice
+                return Err(anyhow!(
+                    "The id `{}` was seen twice in the same model.",
+                    nodes[old_id].id().unwrap()
+                ));
+            }
+
+            nodes.extend(child);
+        }
+
+        if id_2_index.len() < 2 {
+            return Err(anyhow!("The model has fewer than two children."));
+        }
+
+        Ok((nodes, id_2_index))
+    }
+
+    fn id_to_capitalised_string(id: &Option<String>) -> String {
+        if let Some(id) = id {
+            format!("Node {}", id)
+        } else {
+            "The root node".to_string()
+        }
+    }
+
+    fn id_to_string(id: &Option<String>) -> String {
+        if let Some(id) = id {
+            format!("node `{}`", id)
+        } else {
+            "the root node".to_string()
+        }
+    }
+}
+
+pub mod export {
+    use crate::{
+        EbiObject, Exportable, PartiallyOrderedWorkflowLanguage, PowlNode,
+        anyhow::{Result, anyhow},
+    };
+    use serde_json::{Map, Value, json};
+
+    impl Exportable for PartiallyOrderedWorkflowLanguage {
+        fn export_from_object(object: EbiObject, f: &mut dyn std::io::Write) -> Result<()> {
+            match object {
+                EbiObject::PartiallyOrderedWorkflowLanguage(powl) => powl.export(f),
+                EbiObject::ProcessTree(tree) => Self::from(tree).export(f),
+                EbiObject::StochasticProcessTree(tree) => Self::from(tree).export(f),
+                _ => Err(anyhow!(
+                    "Cannot export {} {} as a partially ordered workflow language.",
+                    object.get_type().get_article(),
+                    object.get_type()
+                )),
+            }
+        }
+
+        fn export(&self, f: &mut dyn std::io::Write) -> Result<()> {
+            Ok(write!(f, "{}", self)?)
+        }
+    }
+
+    impl PowlNode {
+        pub fn to_json(&self, powl: &PartiallyOrderedWorkflowLanguage, node_index: usize) -> Value {
+            let mut result = Map::new();
+            match self {
+                PowlNode::Activity {
+                    id,
+                    activity,
+                    resource,
+                    role,
+                    cost,
+                    lifecycle,
+                    skippable,
+                    repeatable,
+                    name,
+                    description,
+                } => {
+                    result.insert("type".to_string(), json!("activity"));
+
+                    write_common(&mut result, id, skippable, repeatable);
+
+                    result.insert(
+                        "label".to_string(),
+                        if let Some(activity) = activity {
+                            json!(powl.activity_key.activity_to_label(activity))
+                        } else {
+                            Value::Null
+                        },
+                    );
+
+                    {
+                        let mut attributes = Map::new();
+
+                        if let Some(name) = name {
+                            attributes.insert("name".to_string(), json!(name));
+                        }
+
+                        if let Some(description) = description {
+                            attributes.insert("description".to_string(), json!(description));
+                        }
+
+                        if let Some(cost) = cost {
+                            attributes.insert("cost".to_string(), Value::String(cost.to_string()));
+                        }
+
+                        if let Some(lifecycle) = lifecycle {
+                            attributes.insert(
+                                "lifecycle".to_string(),
+                                json!(&powl.keys.lifecycle_key.activity_to_label(lifecycle)),
+                            );
+                        }
+
+                        if let Some(resource) = resource {
+                            attributes.insert(
+                                "resource".to_string(),
+                                json!(&powl.keys.resource_key.activity_to_label(resource)),
+                            );
+                        }
+
+                        if let Some(role) = role {
+                            attributes.insert(
+                                "role".to_string(),
+                                json!(&powl.keys.role_key.activity_to_label(role)),
+                            );
+                        }
+
+                        if !attributes.is_empty() {
+                            result.insert("attributes".to_string(), Value::Object(attributes));
+                        }
+                    }
+                }
+                PowlNode::PartialOrder {
+                    id,
+                    number_of_children: _,
+                    edges,
+                    skippable,
+                    repeatable,
+                    name,
+                    description,
+                } => {
+                    result.insert("type".to_string(), json!("partial_order"));
+
+                    write_common(&mut result, id, skippable, repeatable);
+
+                    write_attributes(&mut result, name, description);
+
+                    write_children(&mut result, powl, node_index);
+
+                    result.insert(
+                        "edges".to_string(),
+                        json!(
+                            edges
+                                .iter()
+                                .map(|(source_local_index, target_local_index)| {
+                                    let source =
+                                        &powl.tree[powl.get_child(node_index, *source_local_index)];
+                                    let target =
+                                        &powl.tree[powl.get_child(node_index, *target_local_index)];
+                                    json!({
+                                        "source": json!(source.id()),
+                                        "target": json!(target.id())
+                                    })
+                                })
+                                .collect::<Vec<_>>()
+                        ),
+                    );
+                }
+                PowlNode::ChoiceGraph {
+                    id,
+                    number_of_children: _,
+                    edges,
+                    start_children,
+                    end_children,
+                    skippable,
+                    repeatable,
+                    name,
+                    description,
+                } => {
+                    result.insert("type".to_string(), json!("choice_graph"));
+
+                    write_common(&mut result, id, skippable, repeatable);
+
+                    write_attributes(&mut result, name, description);
+
+                    write_children(&mut result, powl, node_index);
+
+                    //edges
+                    let mut json_edges = edges
+                        .iter()
+                        .map(|(source_local_index, target_local_index)| {
+                            let source =
+                                &powl.tree[powl.get_child(node_index, *source_local_index)];
+                            let target =
+                                &powl.tree[powl.get_child(node_index, *target_local_index)];
+                            json!({
+                                "source": json!(source.id()),
+                                "target": json!(target.id())
+                            })
+                        })
+                        .collect::<Vec<_>>();
+                    //start edges
+                    json_edges.extend(start_children.iter().map(|target_local_index| {
+                        let target = &powl.tree[powl.get_child(node_index, *target_local_index)];
+                        json!({
+                            "source": "@start",
+                            "target": json!(target.id())
+                        })
+                    }));
+                    //end edges
+                    json_edges.extend(end_children.iter().map(|source_local_index| {
+                        let source = &powl.tree[powl.get_child(node_index, *source_local_index)];
+                        json!({
+                            "source": json!(source.id()),
+                            "target": "@end"
+                        })
+                    }));
+                    result.insert("edges".to_string(), json!(json_edges));
+                }
+            };
+
+            Value::Object(result)
+        }
+    }
+
+    fn write_children(
+        result: &mut Map<String, Value>,
+        powl: &PartiallyOrderedWorkflowLanguage,
+        node_index: usize,
+    ) {
+        result.insert(
+            "nodes".to_string(),
+            json!(
+                powl.get_children(node_index)
+                    .map(|child_index| powl.tree[child_index].to_json(powl, child_index))
+                    .collect::<Vec<_>>()
+            ),
+        );
+    }
+
+    fn write_common(
+        result: &mut Map<String, Value>,
+        id: &Option<String>,
+        skippable: &bool,
+        repeatable: &bool,
+    ) {
+        if let Some(id) = id {
+            result.insert("id".to_string(), Value::String(id.to_string()));
+        }
+
+        if *skippable {
+            result.insert("skippable".to_string(), Value::Bool(*skippable));
+        }
+
+        if *repeatable {
+            result.insert("repeatable".to_string(), Value::Bool(*repeatable));
+        }
+    }
+
+    fn write_attributes(
+        result: &mut Map<String, Value>,
+        name: &Option<String>,
+        description: &Option<String>,
+    ) {
+        {
+            let mut attributes = Map::new();
+
+            if let Some(name) = name {
+                attributes.insert("name".to_string(), json!(name));
+            }
+
+            if let Some(description) = description {
+                attributes.insert("description".to_string(), json!(description));
+            }
+
+            if !attributes.is_empty() {
+                result.insert("attributes".to_string(), Value::Object(attributes));
+            }
+        }
     }
 }
 
