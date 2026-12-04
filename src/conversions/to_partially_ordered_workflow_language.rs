@@ -15,11 +15,7 @@ impl From<StochasticProcessTree> for PartiallyOrderedWorkflowLanguage {
 impl From<ProcessTree> for PartiallyOrderedWorkflowLanguage {
     fn from(value: ProcessTree) -> Self {
         let tree = tree_2_powl(&value, 0);
-        Self {
-            activity_key: value.take().0,
-            tree,
-            keys: Keys::default(),
-        }
+        Self::new_unchecked(value.take().0, tree, Keys::default())
     }
 }
 
@@ -248,7 +244,7 @@ fn create_interleaved_child(
 
         //then, the other children (recurse)
         let mut x = create_interleaved_child(child_blocks, &new_children_left);
-        x[0].set_id(format!(
+        x[0].set_id_unchecked(format!(
             "interleaved node pivot, children left {:?}",
             new_children_left
         ));

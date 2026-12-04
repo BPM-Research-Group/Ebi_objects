@@ -255,11 +255,11 @@ tree!(StochasticProcessTree);
 impl From<PartiallyOrderedWorkflowLanguage> for LabelledPetriNet {
     fn from(value: PartiallyOrderedWorkflowLanguage) -> Self {
         log::info!("convert partially ordered workflow language to LPN");
-        if value.tree.is_empty() {
+        if value.is_empty() {
             return Self::new_empty_language();
         }
 
-        let mut result = Self::new_with_activity_key(value.activity_key.clone());
+        let mut result = Self::new_with_activity_key(value.activity_key().clone());
         let source = result.add_place();
         let sink = result.add_place();
 
@@ -283,7 +283,7 @@ fn powl_node_multiplicity(
     sink: usize,
 ) {
     //first, handle skippable and repeatable
-    match powl.tree[node_index] {
+    match powl[node_index] {
         PowlNode::Activity {
             skippable,
             repeatable,
@@ -367,7 +367,7 @@ fn powl_node_2_lpn(
     source: usize,
     sink: usize,
 ) {
-    match &powl.tree[node_index] {
+    match &powl[node_index] {
         PowlNode::Activity { activity, .. } => powl_activity_2_lpn(activity, result, source, sink),
         PowlNode::PartialOrder {
             edges,
