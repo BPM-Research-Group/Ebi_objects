@@ -1,26 +1,12 @@
-use crate::{
-    EbiObject, Exportable, Graphable, Importable, Infoable, json,
-    strongly_connected_components::strongly_connected_components,
-    traits::{
-        graphable,
-        importable::{ImporterParameter, ImporterParameterValues, from_string},
-    },
-};
-use anyhow::{Context, Result, anyhow};
-#[cfg(any(test, doctest, feature = "testactivities"))]
-use ebi_activity_key::TestActivityKey;
+use crate::Infoable;
+use anyhow::Result;
 use ebi_activity_key::{
     Activity, ActivityKey, ActivityKeyTranslator, HasActivityKey, TranslateActivityKey,
 };
 use ebi_bpmn::ebi_arithmetic::Fraction;
 use ebi_derive::ActivityKey;
-use fnv::FnvBuildHasher;
-use layout::{adt::dag::NodeHandle, core::base::Orientation, topo::layout::VisualGraph};
-use serde_json::{Map, Value, json};
-use std::{
-    collections::{HashMap, HashSet},
-    fmt::Display,
-};
+use serde_json::Value;
+use std::fmt::Display;
 use strum_macros::EnumIs;
 
 pub const HEADER_FORMAT: &str = "format";
@@ -214,35 +200,10 @@ impl Infoable for PartiallyOrderedWorkflowLanguage {
     }
 }
 
-#[cfg(any(test, doctest, feature = "testactivities"))]
-impl TestActivityKey for PartiallyOrderedWorkflowLanguage {
-    fn test_activity_key(&self) {
-        self.nodes().for_each(|node| {
-            if let PowlNode::Activity {
-                activity: Some(activity),
-                ..
-            } = node
-            {
-                self.activity_key().assert_activity_is_of_key(&activity);
-            }
-        });
-    }
-}
-
 impl Display for PartiallyOrderedWorkflowLanguage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let x = serde_json::to_string_pretty(&self.to_json()).unwrap();
         write!(f, "{}", x)
-    }
-}
-
-impl Graphable for PartiallyOrderedWorkflowLanguage {
-    fn to_dot(&self) -> Result<VisualGraph> {
-        let mut graph = VisualGraph::new(Orientation::LeftToRight);
-        if let Some(root) = self.tree.first() {
-            root.to_dot(self, &mut graph, 0);
-        }
-        Ok(graph)
     }
 }
 
@@ -318,132 +279,6 @@ impl PowlNode {
             PowlNode::Activity { skippable, .. }
             | PowlNode::ChoiceGraph { skippable, .. }
             | PowlNode::PartialOrder { skippable, .. } => *skippable = s,
-        }
-    }
-
-    pub fn to_dot(
-        &self,
-        powl: &PartiallyOrderedWorkflowLanguage,
-        graph: &mut VisualGraph,
-        node_index: usize,
-    ) -> (NodeHandle, NodeHandle) {
-        match self {
-            PowlNode::Activity { activity: None, .. } => {
-                let t = graphable::create_silent_transition(graph, "");
-                (t, t)
-            }
-            PowlNode::Activity {
-                activity: Some(activity),
-                skippable,
-                repeatable,
-                ..
-            } => {
-                let cardinality = match (skippable, repeatable) {
-                    (true, true) => "*",
-                    (true, false) => "?",
-                    (false, true) => "+",
-                    (false, false) => "",
-                };
-                let t = graphable::create_transition(
-                    graph,
-                    powl.activity_key.activity_to_label(activity),
-                    cardinality,
-                );
-                (t, t)
-            }
-            PowlNode::PartialOrder {
-                number_of_children,
-                edges,
-                ..
-            } => {
-                //children
-                let index_2_handles = powl
-                    .get_children(node_index)
-                    .map(|child_index| {
-                        let child = &powl.tree[child_index];
-                        let (child_entry, child_exit) = child.to_dot(powl, graph, child_index);
-                        let pre_entry = graphable::create_gateway(graph, "+");
-                        let post_exit = graphable::create_gateway(graph, "+");
-                        graphable::create_edge(graph, &pre_entry, &child_entry, "");
-                        graphable::create_edge(graph, &child_exit, &post_exit, "");
-                        (pre_entry, post_exit)
-                    })
-                    .collect::<Vec<_>>();
-
-                let mut is_start = vec![true; *number_of_children];
-                let mut is_end = vec![true; *number_of_children];
-
-                //edges
-                for (source_index, target_index) in edges {
-                    let source = index_2_handles[*source_index].1;
-                    let target = index_2_handles[*target_index].0;
-                    graphable::create_edge(graph, &source, &target, "");
-
-                    is_start[*target_index] = false;
-                    is_end[*source_index] = false;
-                }
-
-                //start edges
-                let start = graphable::create_gateway(graph, "+");
-                for (target_index, x) in is_start.into_iter().enumerate() {
-                    if x {
-                        let target = index_2_handles[target_index].0;
-                        graphable::create_edge(graph, &start, &target, "");
-                    }
-                }
-
-                let end = graphable::create_gateway(graph, "+");
-                for (source_index, x) in is_end.into_iter().enumerate() {
-                    if x {
-                        let source = index_2_handles[source_index].1;
-                        graphable::create_edge(graph, &source, &end, "");
-                    }
-                }
-
-                (start, end)
-            }
-            PowlNode::ChoiceGraph {
-                edges,
-                start_children,
-                end_children,
-                ..
-            } => {
-                //children
-                let index_2_handles = powl
-                    .get_children(node_index)
-                    .map(|child_index| {
-                        let child = &powl.tree[child_index];
-                        let (child_entry, child_exit) = child.to_dot(powl, graph, child_index);
-                        let pre_entry = graphable::create_gateway(graph, "x");
-                        let post_exit = graphable::create_gateway(graph, "x");
-                        graphable::create_edge(graph, &pre_entry, &child_entry, "");
-                        graphable::create_edge(graph, &child_exit, &post_exit, "");
-                        (pre_entry, post_exit)
-                    })
-                    .collect::<Vec<_>>();
-
-                //edges
-                for (source_index, target_index) in edges {
-                    let source = index_2_handles[*source_index].1;
-                    let target = index_2_handles[*target_index].0;
-                    graphable::create_edge(graph, &source, &target, "");
-                }
-
-                //start edges
-                let start = graphable::create_gateway(graph, "x");
-                for target_index in start_children {
-                    let target = index_2_handles[*target_index].0;
-                    graphable::create_edge(graph, &start, &target, "");
-                }
-
-                let end = graphable::create_gateway(graph, "x");
-                for source_index in end_children {
-                    let source = index_2_handles[*source_index].1;
-                    graphable::create_edge(graph, &source, &end, "");
-                }
-
-                (start, end)
-            }
         }
     }
 }
@@ -920,6 +755,7 @@ pub mod import {
         traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
     };
     use anyhow::Context;
+    use bitvec::{bitvec, vec::BitVec};
     use ebi_activity_key::ActivityKey;
     use fnv::FnvBuildHasher;
     use serde_json::{Map, Value};
@@ -1226,33 +1062,19 @@ pub mod import {
         let mut edges = edges.into_iter().collect::<Vec<_>>();
         edges.sort();
 
-        //find strongly connected components
-        let (sccs, _node_2_scc) = strongly_connected_components(&edges, children.len());
+        let node = PowlNode::PartialOrder {
+            id,
+            number_of_children: id_2_index.len(),
+            edges,
+            skippable,
+            repeatable,
+            name,
+            description,
+        };
 
-        //detect cycles
-        if let Some(scc) = sccs.iter().find(|scc| scc.len() >= 2) {
-            //cycle detected
-            return Err(anyhow!(
-                "{} is a partial order and contains a cycle of its children {:?}.",
-                id_to_capitalised_string(&id),
-                scc
-            ));
-        }
+        node.validate()?;
 
-        //TODO: detect transitive duplication
-
-        children.insert(
-            0,
-            PowlNode::PartialOrder {
-                id,
-                number_of_children: id_2_index.len(),
-                edges,
-                skippable,
-                repeatable,
-                name,
-                description,
-            },
-        );
+        children.insert(0, node);
         Ok(children)
     }
 
@@ -1389,15 +1211,6 @@ pub mod import {
                 (Some(source), Some(target)) => {
                     //normal edge
 
-                    //check for self-edges
-                    if source == target {
-                        return Err(anyhow!(
-                            "A self-edge from and to `{}` was found in {}.",
-                            source_id,
-                            id_to_string(&id)
-                        ));
-                    }
-
                     //insert the edge and check that it's not inserted twice
                     if !edges.insert((source, target)) {
                         return Err(anyhow!(
@@ -1417,22 +1230,23 @@ pub mod import {
         let mut end_nodes = end_nodes.into_iter().collect::<Vec<_>>();
         end_nodes.sort();
 
-        //check connectivity
+        //create the node
+        let node = PowlNode::ChoiceGraph {
+            id,
+            number_of_children: id_2_index.len(),
+            edges,
+            start_children: start_nodes,
+            end_children: end_nodes,
+            skippable,
+            repeatable,
+            name,
+            description,
+        };
 
-        children.insert(
-            0,
-            PowlNode::ChoiceGraph {
-                id,
-                number_of_children: id_2_index.len(),
-                edges,
-                start_children: start_nodes,
-                end_children: end_nodes,
-                skippable,
-                repeatable,
-                name,
-                description,
-            },
-        );
+        //check connectivity
+        node.validate()?;
+
+        children.insert(0, node);
         Ok(children)
     }
 
@@ -1514,6 +1328,271 @@ pub mod import {
         } else {
             "the root node".to_string()
         }
+    }
+
+    impl PowlNode {
+        /// Validates the node against the Powl specification.
+        ///
+        /// Does not recurse.
+        pub fn validate(&self) -> Result<()> {
+            match self {
+                PowlNode::Activity { .. } => Ok(()),
+                PowlNode::PartialOrder {
+                    id,
+                    number_of_children,
+                    edges,
+                    ..
+                } => {
+                    //check for number of children
+                    if *number_of_children < 2 {
+                        return Err(anyhow!(
+                            "{} contains less than 2 children.",
+                            id_to_capitalised_string(id)
+                        ));
+                    }
+
+                    //check edge bounds
+                    for (source, target) in edges {
+                        if source >= number_of_children {
+                            return Err(anyhow!(
+                                "There is an edge {source} -> {target} in {} but its source was not found.",
+                                id_to_string(id)
+                            ));
+                        }
+                        if target >= number_of_children {
+                            return Err(anyhow!(
+                                "There is an edge {source} -> {target} in {} but its target was not found.",
+                                id_to_string(id)
+                            ));
+                        }
+                    }
+
+                    //check for self-edges
+                    for (source, target) in edges {
+                        if source == target {
+                            return Err(anyhow!(
+                                "A self-edge from and to child {} was found in {}.",
+                                source,
+                                id_to_string(id)
+                            ));
+                        }
+                    }
+
+                    if !edges.is_sorted() {
+                        return Err(anyhow!("The edges of {} are not sorted.", id_to_string(id)));
+                    }
+
+                    //check for duplicate edges
+                    if let Some(w) = edges.windows(2).find(|w| w[0] == w[1]) {
+                        return Err(anyhow!(
+                            "The edge {} -> {} occurs more than once in {}.",
+                            w[0].0,
+                            w[0].1,
+                            id_to_string(id)
+                        ));
+                    }
+
+                    //check for cycles
+                    {
+                        let (sccs, _node_2_scc) =
+                            strongly_connected_components(edges, *number_of_children);
+                        if let Some(scc) = sccs.iter().find(|scc| scc.len() >= 2) {
+                            //cycle detected
+                            return Err(anyhow!(
+                                "{} is a partial order and contains a cycle of its children {:?}.",
+                                id_to_capitalised_string(id),
+                                scc
+                            ));
+                        }
+                    }
+
+                    // check for transitive duplication
+                    if let Some((source, target)) = find_transitive_edge(edges, *number_of_children)
+                    {
+                        return Err(anyhow!(
+                            "The edge {} -> {} in {} is implied by a longer path and is therefore redundant.",
+                            source,
+                            target,
+                            id_to_string(id)
+                        ));
+                    }
+
+                    Ok(())
+                }
+                PowlNode::ChoiceGraph {
+                    id,
+                    number_of_children,
+                    edges,
+                    start_children,
+                    end_children,
+                    ..
+                } => {
+                    //check for number of children
+                    if *number_of_children < 2 {
+                        return Err(anyhow!(
+                            "{} contains less than 2 children.",
+                            id_to_capitalised_string(id)
+                        ));
+                    }
+
+                    //check edge bounds
+                    for (source, target) in edges {
+                        if source >= number_of_children {
+                            return Err(anyhow!(
+                                "There is an edge {source} -> {target} in {} but its source was not found.",
+                                id_to_string(id)
+                            ));
+                        }
+                        if target >= number_of_children {
+                            return Err(anyhow!(
+                                "There is an edge {source} -> {target} in {} but its target was not found.",
+                                id_to_string(id)
+                            ));
+                        }
+                    }
+
+                    //check for self-edges
+                    for (source, target) in edges {
+                        if source == target {
+                            return Err(anyhow!(
+                                "A self-edge from and to child {} was found in {}.",
+                                source,
+                                id_to_string(id)
+                            ));
+                        }
+                    }
+
+                    if !edges.is_sorted() {
+                        return Err(anyhow!("The edges of {} are not sorted.", id_to_string(id)));
+                    }
+
+                    if !start_children.is_sorted() {
+                        return Err(anyhow!(
+                            "The start children of {} are not sorted.",
+                            id_to_string(id)
+                        ));
+                    }
+
+                    if !end_children.is_sorted() {
+                        return Err(anyhow!(
+                            "The end children of {} are not sorted.",
+                            id_to_string(id)
+                        ));
+                    }
+
+                    //check for duplicate edges
+                    if let Some(w) = edges.windows(2).find(|w| w[0] == w[1]) {
+                        return Err(anyhow!(
+                            "The edge {} -> {} occurs more than once in {}.",
+                            w[0].0,
+                            w[0].1,
+                            id_to_string(id)
+                        ));
+                    }
+
+                    //check reachability
+                    {
+                        let mut seen_forward = bitvec![0; *number_of_children];
+                        for child in start_children {
+                            seen_forward.set(*child, true);
+                        }
+                        let mut seen_backward = bitvec![0; *number_of_children];
+                        for child in end_children {
+                            seen_backward.set(*child, true);
+                        }
+
+                        let mut changed = true;
+                        while changed {
+                            changed = false;
+                            for (source, target) in edges {
+                                if seen_backward[*target] && !seen_backward[*source] {
+                                    seen_backward.set(*source, true);
+                                    changed = true;
+                                }
+                                if seen_forward[*source] && !seen_forward[*target] {
+                                    seen_forward.set(*target, true);
+                                    changed = true;
+                                }
+                            }
+                        }
+                        {
+                            let first_one = seen_forward.trailing_ones();
+                            if first_one != *number_of_children {
+                                return Err(anyhow!(
+                                    "Child {} of {} cannot be reached.",
+                                    first_one,
+                                    id_to_string(id)
+                                ));
+                            }
+                        }
+                        {
+                            let first_one = seen_backward.trailing_ones();
+                            if first_one != *number_of_children {
+                                return Err(anyhow!(
+                                    "From child {} of {}, the parent's end cannot be reached.",
+                                    first_one,
+                                    id_to_string(id)
+                                ));
+                            }
+                        }
+                    }
+
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    /// Returns an edge that is implied by a longer path, if any.
+    /// Requires: all indices < `n`, and `edges` is acyclic.
+    pub(super) fn find_transitive_edge(
+        edges: &[(usize, usize)],
+        number_of_children: usize,
+    ) -> Option<(usize, usize)> {
+        let mut successors = vec![Vec::new(); number_of_children];
+        let mut predecessors = vec![Vec::new(); number_of_children];
+        let mut remaining = vec![0usize; number_of_children]; // successors not yet processed
+        for &(s, t) in edges {
+            successors[s].push(t);
+            predecessors[t].push(s);
+            remaining[s] += 1;
+        }
+
+        // reach[u][v] is set iff there is a path of length >= 1 from u to v
+        let mut reach: Vec<BitVec> = vec![bitvec![0; number_of_children]; number_of_children];
+
+        // Start from the sinks; a node is ready once all its successors are done.
+        let mut ready: Vec<usize> = (0..number_of_children)
+            .filter(|&u| remaining[u] == 0)
+            .collect();
+        while let Some(u) = ready.pop() {
+            // everything reachable from u in >= 2 steps
+            let mut indirect: BitVec = bitvec![0; number_of_children];
+            for &w in &successors[u] {
+                indirect |= reach[w].as_bitslice();
+            }
+
+            // a direct edge whose target is also reachable indirectly is redundant
+            for &v in &successors[u] {
+                if indirect[v] {
+                    return Some((u, v));
+                }
+            }
+
+            // reach[u] = indirect ∪ direct successors
+            for &v in &successors[u] {
+                indirect.set(v, true);
+            }
+            reach[u] = indirect;
+
+            for &p in &predecessors[u] {
+                remaining[p] -= 1;
+                if remaining[p] == 0 {
+                    ready.push(p);
+                }
+            }
+        }
+        None
     }
 }
 
@@ -1763,12 +1842,178 @@ pub mod export {
     }
 }
 
+pub mod graph {
+    use crate::{
+        Graphable, PartiallyOrderedWorkflowLanguage, PowlNode, anyhow::Result, traits::graphable,
+    };
+    use layout::{adt::dag::NodeHandle, core::base::Orientation, topo::layout::VisualGraph};
+
+    impl Graphable for PartiallyOrderedWorkflowLanguage {
+        fn to_dot(&self) -> Result<VisualGraph> {
+            let mut graph = VisualGraph::new(Orientation::LeftToRight);
+            if let Some(root) = self.tree.first() {
+                root.to_dot(self, &mut graph, 0);
+            }
+            Ok(graph)
+        }
+    }
+
+    impl PowlNode {
+        pub fn to_dot(
+            &self,
+            powl: &PartiallyOrderedWorkflowLanguage,
+            graph: &mut VisualGraph,
+            node_index: usize,
+        ) -> (NodeHandle, NodeHandle) {
+            match self {
+                PowlNode::Activity { activity: None, .. } => {
+                    let t = graphable::create_silent_transition(graph, "");
+                    (t, t)
+                }
+                PowlNode::Activity {
+                    activity: Some(activity),
+                    skippable,
+                    repeatable,
+                    ..
+                } => {
+                    let cardinality = match (skippable, repeatable) {
+                        (true, true) => "*",
+                        (true, false) => "?",
+                        (false, true) => "+",
+                        (false, false) => "",
+                    };
+                    let t = graphable::create_transition(
+                        graph,
+                        powl.activity_key.activity_to_label(activity),
+                        cardinality,
+                    );
+                    (t, t)
+                }
+                PowlNode::PartialOrder {
+                    number_of_children,
+                    edges,
+                    ..
+                } => {
+                    //children
+                    let index_2_handles = powl
+                        .get_children(node_index)
+                        .map(|child_index| {
+                            let child = &powl.tree[child_index];
+                            let (child_entry, child_exit) = child.to_dot(powl, graph, child_index);
+                            let pre_entry = graphable::create_gateway(graph, "+");
+                            let post_exit = graphable::create_gateway(graph, "+");
+                            graphable::create_edge(graph, &pre_entry, &child_entry, "");
+                            graphable::create_edge(graph, &child_exit, &post_exit, "");
+                            (pre_entry, post_exit)
+                        })
+                        .collect::<Vec<_>>();
+
+                    let mut is_start = vec![true; *number_of_children];
+                    let mut is_end = vec![true; *number_of_children];
+
+                    //edges
+                    for (source_index, target_index) in edges {
+                        let source = index_2_handles[*source_index].1;
+                        let target = index_2_handles[*target_index].0;
+                        graphable::create_edge(graph, &source, &target, "");
+
+                        is_start[*target_index] = false;
+                        is_end[*source_index] = false;
+                    }
+
+                    //start edges
+                    let start = graphable::create_gateway(graph, "+");
+                    for (target_index, x) in is_start.into_iter().enumerate() {
+                        if x {
+                            let target = index_2_handles[target_index].0;
+                            graphable::create_edge(graph, &start, &target, "");
+                        }
+                    }
+
+                    let end = graphable::create_gateway(graph, "+");
+                    for (source_index, x) in is_end.into_iter().enumerate() {
+                        if x {
+                            let source = index_2_handles[source_index].1;
+                            graphable::create_edge(graph, &source, &end, "");
+                        }
+                    }
+
+                    (start, end)
+                }
+                PowlNode::ChoiceGraph {
+                    edges,
+                    start_children,
+                    end_children,
+                    ..
+                } => {
+                    //children
+                    let index_2_handles = powl
+                        .get_children(node_index)
+                        .map(|child_index| {
+                            let child = &powl.tree[child_index];
+                            let (child_entry, child_exit) = child.to_dot(powl, graph, child_index);
+                            let pre_entry = graphable::create_gateway(graph, "x");
+                            let post_exit = graphable::create_gateway(graph, "x");
+                            graphable::create_edge(graph, &pre_entry, &child_entry, "");
+                            graphable::create_edge(graph, &child_exit, &post_exit, "");
+                            (pre_entry, post_exit)
+                        })
+                        .collect::<Vec<_>>();
+
+                    //edges
+                    for (source_index, target_index) in edges {
+                        let source = index_2_handles[*source_index].1;
+                        let target = index_2_handles[*target_index].0;
+                        graphable::create_edge(graph, &source, &target, "");
+                    }
+
+                    //start edges
+                    let start = graphable::create_gateway(graph, "x");
+                    for target_index in start_children {
+                        let target = index_2_handles[*target_index].0;
+                        graphable::create_edge(graph, &start, &target, "");
+                    }
+
+                    let end = graphable::create_gateway(graph, "x");
+                    for source_index in end_children {
+                        let source = index_2_handles[*source_index].1;
+                        graphable::create_edge(graph, &source, &end, "");
+                    }
+
+                    (start, end)
+                }
+            }
+        }
+    }
+}
+
+#[cfg(any(test, doctest, feature = "testactivities"))]
+impl ebi_activity_key::TestActivityKey for PartiallyOrderedWorkflowLanguage {
+    fn test_activity_key(&self) {
+        self.nodes().for_each(|node| {
+            if let PowlNode::Activity {
+                activity: Some(activity),
+                ..
+            } = node
+            {
+                self.activity_key().assert_activity_is_of_key(&activity);
+            }
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::ebi_objects::{
-        partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage,
-        scalable_vector_graphics::ToSVG,
+    use crate::{
+        ProcessTreeMarkupLanguage,
+        ebi_objects::{
+            partially_ordered_workflow_language::{
+                PartiallyOrderedWorkflowLanguage, import::find_transitive_edge,
+            },
+            scalable_vector_graphics::ToSVG,
+        },
     };
+    use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
     use std::fs;
 
     #[test]
@@ -1798,24 +2043,65 @@ mod tests {
         let _svg = powl.to_svg().unwrap();
     }
 
-    #[cfg(test)]
-    mod test {
-        use crate::{PartiallyOrderedWorkflowLanguage, ProcessTreeMarkupLanguage};
-        use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
-        use std::fs;
+    #[test]
+    fn translate() {
+        let fin = fs::read_to_string("testfiles/or_a_b.powl").unwrap();
+        let mut model1 = fin.parse::<PartiallyOrderedWorkflowLanguage>().unwrap();
 
-        #[test]
-        fn translate() {
-            let fin = fs::read_to_string("testfiles/or_a_b.powl").unwrap();
-            let mut model1 = fin.parse::<PartiallyOrderedWorkflowLanguage>().unwrap();
+        let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
+        let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
 
-            let fin2 = fs::read_to_string("testfiles/aa-ab-ba.ptml").unwrap();
-            let mut model2 = fin2.parse::<ProcessTreeMarkupLanguage>().unwrap();
+        model1.translate_using_activity_key(model2.activity_key_mut());
 
-            model1.translate_using_activity_key(model2.activity_key_mut());
+        model2.test_activity_key();
+        model1.test_activity_key();
+    }
 
-            model2.test_activity_key();
-            model1.test_activity_key();
-        }
+    #[test]
+    fn triangle_is_detected() {
+        // 0 -> 1 -> 2, plus the shortcut 0 -> 2
+        let edges = [(0, 1), (0, 2), (1, 2)];
+        assert_eq!(find_transitive_edge(&edges, 3), Some((0, 2)));
+    }
+
+    #[test]
+    fn chain_is_fine() {
+        let edges = [(0, 1), (1, 2), (2, 3)];
+        assert_eq!(find_transitive_edge(&edges, 4), None);
+    }
+
+    #[test]
+    fn diamond_is_fine() {
+        // two disjoint paths from 0 to 3: neither edge is implied
+        let edges = [(0, 1), (0, 2), (1, 3), (2, 3)];
+        assert_eq!(find_transitive_edge(&edges, 4), None);
+    }
+
+    #[test]
+    fn shortcut_over_long_path_is_detected() {
+        let edges = [(0, 1), (1, 2), (2, 3), (0, 3)];
+        assert_eq!(find_transitive_edge(&edges, 4), Some((0, 3)));
+    }
+
+    #[test]
+    fn disconnected_components_are_fine() {
+        let edges = [(0, 1), (2, 3)];
+        assert_eq!(find_transitive_edge(&edges, 4), None);
+    }
+
+    #[test]
+    fn no_edges() {
+        assert_eq!(find_transitive_edge(&[], 3), None);
+    }
+
+    /// n > 64 so the bitsets span more than one u64 word.
+    #[test]
+    fn crosses_word_boundary() {
+        let n = 70;
+        let mut edges: Vec<(usize, usize)> = (0..n - 1).map(|i| (i, i + 1)).collect();
+        assert_eq!(find_transitive_edge(&edges, n), None);
+
+        edges.push((0, n - 1));
+        assert_eq!(find_transitive_edge(&edges, n), Some((0, n - 1)));
     }
 }
