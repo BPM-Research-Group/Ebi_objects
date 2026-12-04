@@ -12,6 +12,14 @@ pub const HEADER_FORMAT_VERSION_VALUE: &str = "1.0";
 pub const CHOICE_GRAPH_START_ID: &str = "@start";
 pub const CHOICE_GRAPH_END_ID: &str = "@end";
 
+/// A Powl model is a block-structured tree-like model, introduced in (Kourani, van Zelst, Schuster, van der Aalst, 2025).
+///
+/// A Powl model has three types of nodes: activities, choice graphs and partial orders.
+/// Powl models have strict validity requirements, amongst other things sortedness of edges and start and end nodes, as well as there not being transitivly redundant edges.
+///
+/// Please note that the only way to obtain mutable references to nodes is through [PartiallyOrderedWorkflowLanguage::edit()] and [PartiallyOrderedWorkflowLanguage::edit_unchecked()].
+///
+/// All methods whose name does not end in `_unchecked` guarantee that either the Powl remains valid or they return an error.
 #[derive(ActivityKey, Clone, Debug)]
 pub struct PartiallyOrderedWorkflowLanguage {
     activity_key: ActivityKey,
@@ -27,8 +35,8 @@ impl Default for PartiallyOrderedWorkflowLanguage {
 
 impl PartiallyOrderedWorkflowLanguage {
     /// Create a new Powl from its components.
-    /// 
-    /// Will return an errof if the tree is not valid.
+    ///
+    /// Will return an error if the tree is not valid.
     pub fn new(activity_key: ActivityKey, tree: Vec<PowlNode>, keys: Keys) -> Result<Self> {
         let result = Self::new_unchecked(activity_key, tree, keys);
         result.validate()?;
@@ -36,8 +44,8 @@ impl PartiallyOrderedWorkflowLanguage {
     }
 
     /// Create a new Powl from its components.
-    /// 
-    /// It is the responsibility of the caller to ensure the Powl is valid.
+    ///
+    /// It is the responsibility of the caller to ensure the Powl is [valid](PartiallyOrderedWorkflowLanguage).
     pub fn new_unchecked(activity_key: ActivityKey, tree: Vec<PowlNode>, keys: Keys) -> Self {
         Self {
             activity_key,
@@ -46,6 +54,7 @@ impl PartiallyOrderedWorkflowLanguage {
         }
     }
 
+    /// Create a new Powl with the given [crate::ActivityKey] and the empty language.
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
             activity_key,
@@ -54,22 +63,23 @@ impl PartiallyOrderedWorkflowLanguage {
         }
     }
 
+    /// Returns the number of nodes in the tree.
     pub fn len(&self) -> usize {
         self.tree.len()
     }
 
+    /// Returns whether the tree has any nodes.
     pub fn is_empty(&self) -> bool {
         self.tree.is_empty()
     }
 
+    /// Returns an iterator over the nodes of the tree.
     pub fn nodes(&'_ self) -> impl Iterator<Item = &PowlNode> {
         self.tree.iter()
     }
 
-    /**
-     * Find the next node of this node: the next sibling, and if that is not available, the next sibling up the tree.
-     * May return a non-existing node if there is no sibling.
-     */
+    /// Find the node that comes after this node: the next sibling, and if that is not available, the next sibling up the tree.
+    /// May return a non-existing node if there is no sibling.
     pub fn traverse(&self, node: usize) -> usize {
         match self.tree[node] {
             PowlNode::Activity { .. } => node + 1,
@@ -88,6 +98,7 @@ impl PartiallyOrderedWorkflowLanguage {
         }
     }
 
+    /// Returns the number of children that the given node has, or `None` if the given node does not exist.
     pub fn get_number_of_children(&self, parent: usize) -> Option<usize> {
         match self.tree.get(parent)? {
             PowlNode::Activity { .. } => Some(0),
@@ -100,19 +111,21 @@ impl PartiallyOrderedWorkflowLanguage {
         }
     }
 
+    /// Returns an iterator over the children of a node.
     pub fn get_children(&self, node: usize) -> PowlChildrenIterator<'_> {
         PowlChildrenIterator::new(self, node)
     }
 
-    pub fn get_child(&self, parent: usize, child_rank: usize) -> usize {
-        let mut i = parent + 1;
+    /// Returns the child with the given rank of the given node.
+    pub fn get_child(&self, node: usize, child_rank: usize) -> usize {
+        let mut i = node + 1;
         for _ in 0..child_rank {
             i = self.traverse(i);
         }
         i
     }
 
-    /// Returns the parent of node, and the child rank of `node`.
+    /// Returns the parent of `node``, and the child rank of `node` in that parent.
     /// Notice that this is an expensive operation; avoid if possible.
     pub fn get_parent(&self, node: usize) -> Option<(usize, usize)> {
         if node == 0 {
@@ -178,15 +191,18 @@ impl TranslateActivityKey for PartiallyOrderedWorkflowLanguage {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
-        for node in self.nodes_mut_unchecked() {
-            if let PowlNode::Activity {
-                activity: Some(activity),
-                ..
-            } = node
-            {
-                translator.translate_activity_mut(activity);
+        // We do not alter the structure of the tree, and there is no sorting, so we can use the `_unchecked` variant.
+        self.edit_unchecked(|tree| {
+            for node in tree {
+                if let PowlNode::Activity {
+                    activity: Some(activity),
+                    ..
+                } = node
+                {
+                    translator.translate_activity_mut(activity);
+                }
             }
-        }
+        });
         self.activity_key = to_activity_key.clone();
     }
 }
@@ -1147,10 +1163,34 @@ pub mod validate {
 
 pub mod edit {
     use crate::{PartiallyOrderedWorkflowLanguage, PowlNode};
+    use anyhow::Result;
 
     impl PartiallyOrderedWorkflowLanguage {
-        pub fn nodes_mut_unchecked(&mut self) -> std::slice::IterMut<'_, PowlNode> {
-            self.tree.iter_mut()
+        /// Perform any change on the Powl.
+        ///
+        /// This method is intended to perform multiple edits efficiently, however it performs checks afterwards.
+        /// As such, it may be more efficient to use more specific edit methods when available.
+        ///
+        /// This method will return an error if the remaining tree is [invalid](PartiallyOrderedWorkflowLanguage).
+        /// In case an error is returned, the tree may be left in an [invalid](PartiallyOrderedWorkflowLanguage) state.
+        ///
+        /// See also: [PartiallyOrderedWorkflowLanguage::edit_unchecked()].
+        pub fn edit(
+            &mut self,
+            closure: impl FnOnce(&mut Vec<PowlNode>) -> Result<()>,
+        ) -> Result<()> {
+            closure(&mut self.tree)?;
+            self.validate()
+        }
+
+        /// Change the Powl in a closure.
+        ///
+        /// This method is intended to perform multiple edits efficiently.
+        /// It is the responsibility of the caller to ensure that the tree remains [valid](PartiallyOrderedWorkflowLanguage).
+        ///
+        /// See also: [PartiallyOrderedWorkflowLanguage::edit()].
+        pub fn edit_unchecked(&mut self, closure: impl FnOnce(&mut Vec<PowlNode>)) {
+            closure(&mut self.tree);
         }
     }
 
