@@ -56,6 +56,10 @@ impl StochasticLanguageOfAlignments {
     pub fn get_probability(&self, index: usize) -> Option<&Fraction> {
         self.probabilities.get(index)
     }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&Vec<Move>, &Fraction)> {
+        self.alignments.iter().zip(self.probabilities.iter())
+    }
 }
 
 impl TranslateActivityKey for StochasticLanguageOfAlignments {
@@ -336,6 +340,32 @@ impl Infoable for StochasticLanguageOfAlignments {
         self.activity_key().info(f)?;
 
         Ok(writeln!(f)?)
+    }
+}
+
+impl<'a> IntoIterator for &'a StochasticLanguageOfAlignments {
+    type Item = (&'a Vec<Move>, &'a Fraction);
+
+    type IntoIter = StochasticLanguageOfAlignmentsRefIterator<'a>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        Self::IntoIter {
+            moves: self.alignments.iter(),
+            probabilities: self.probabilities.iter(),
+        }
+    }
+}
+
+pub struct StochasticLanguageOfAlignmentsRefIterator<'a> {
+    moves: std::slice::Iter<'a, Vec<Move>>,
+    probabilities: std::slice::Iter<'a, Fraction>,
+}
+
+impl<'a> Iterator for StochasticLanguageOfAlignmentsRefIterator<'a> {
+    type Item = (&'a Vec<Move>, &'a Fraction);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        Some((self.moves.next()?, self.probabilities.next()?))
     }
 }
 
