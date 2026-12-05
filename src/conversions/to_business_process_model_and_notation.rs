@@ -369,8 +369,8 @@ impl From<ProcessTreeMarkupLanguage> for BusinessProcessModelAndNotation {
 impl From<PartiallyOrderedWorkflowLanguage> for BusinessProcessModelAndNotation {
     fn from(value: PartiallyOrderedWorkflowLanguage) -> Self {
         log::info!("convert partially ordered workflow language to LPN");
-        let mut result = BPMNCreator::new_with_activity_key(value.activity_key.clone());
-        if !value.tree.is_empty() {
+        let mut result = BPMNCreator::new_with_activity_key(value.activity_key().clone());
+        if !value.is_empty() {
             let process = result.add_process(None);
 
             let source = result.add_start_event_unchecked(process, StartEventType::None);
@@ -391,7 +391,7 @@ fn powl_node_multiplicity(
     sink: GlobalIndex,
 ) {
     //first, handle skippable and repeatable
-    match powl.tree[node_index] {
+    match powl[node_index] {
         PowlNode::Activity {
             skippable,
             repeatable,
@@ -461,7 +461,7 @@ fn powl_node_2_bpmn(
     source: GlobalIndex,
     sink: GlobalIndex,
 ) {
-    match &powl.tree[node_index] {
+    match &powl[node_index] {
         PowlNode::Activity { activity, .. } => {
             powl_activity_2_bpmn(activity, result, process, source, sink)
         }

@@ -13,7 +13,7 @@ pub const HEADER: &str = "process tree";
 /// A process tree is a block-structured process model.
 ///
 /// A tree is valid if every operator node has at least one child (loops: two), there is only one node without parent, and there is no shortage or surplus of children.
-/// All methods whose name does not end in `_unchecked` guarantee that either the tree is valid or they return an error.
+/// All methods whose name does not end in `_unchecked` guarantee that either the tree remains valid or they return an error.
 ///
 /// Please note that the only way to obtain mutable references to nodes is through [ProcessTree::edit()] and [ProcessTree::edit_unchecked()].
 ///
