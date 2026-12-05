@@ -68,7 +68,13 @@ impl StochasticProcessTree {
             cache_node_2_parent: OnceLock::new(),
         }
     }
+    
+    /// Creates a new stochastic process tree with the empty language.
+    pub fn new_empty_language() -> Self {
+        Self::new_with_activity_key(ActivityKey::default())
+    }
 
+    /// Creates a new stochastic process tree with the empty language and the given [ActivityKey].
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
             activity_key,
