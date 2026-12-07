@@ -52,6 +52,10 @@ impl LanguageOfAlignments {
     pub fn sort(&mut self) {
         self.alignments.sort();
     }
+
+    pub fn iter_alignments(&self) -> impl Iterator<Item = &Vec<Move>> {
+        self.alignments.iter()
+    }
 }
 
 impl TranslateActivityKey for LanguageOfAlignments {

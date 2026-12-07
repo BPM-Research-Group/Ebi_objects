@@ -57,8 +57,12 @@ impl StochasticLanguageOfAlignments {
         self.probabilities.get(index)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&Vec<Move>, &Fraction)> {
+    pub fn iter_alignments_probabilities(&self) -> impl Iterator<Item = (&Vec<Move>, &Fraction)> {
         self.alignments.iter().zip(self.probabilities.iter())
+    }
+
+    pub fn iter_alignments(&self) -> impl Iterator<Item = &Vec<Move>> {
+        self.alignments.iter()
     }
 }
 
