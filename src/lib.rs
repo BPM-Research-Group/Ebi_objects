@@ -187,6 +187,7 @@ pub use ebi_objects::finite_stochastic_partially_ordered_language::semantics::Fs
 pub use ebi_objects::labelled_petri_net::LabelledPetriNet;
 pub use ebi_objects::labelled_petri_net::TransitionIndex;
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
+pub use ebi_objects::language_of_alignments::Move;
 pub use ebi_objects::lola_net::LolaNet;
 pub use ebi_objects::nondeterministic_finite_automaton::NondeterministicFiniteAutomaton;
 pub use ebi_objects::partially_ordered_workflow_language::{
