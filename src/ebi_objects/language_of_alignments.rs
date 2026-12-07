@@ -10,6 +10,7 @@ use crate::{
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
+use strum_macros::EnumIs;
 use std::fmt::Display;
 
 pub const HEADER: &str = "language of alignments";
@@ -311,7 +312,7 @@ impl Infoable for LanguageOfAlignments {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Ord, PartialOrd, Clone)]
+#[derive(Debug, PartialEq, Eq, Ord, PartialOrd, Clone, EnumIs)]
 pub enum Move {
     LogMove {
         activity: Activity,
