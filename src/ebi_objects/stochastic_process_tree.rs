@@ -74,7 +74,7 @@ impl StochasticProcessTree {
         Self::new_with_activity_key(ActivityKey::default())
     }
 
-    /// Creates a new stochastic process tree with the empty language and the given [ActivityKey].
+    /// Creates a new stochastic process tree with the empty language and the given [crate::ActivityKey].
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
             activity_key,
