@@ -343,14 +343,6 @@ pub mod semantics {
                 }
             }
 
-            pub fn is_final_state(lang: &$t, state: &$crate::LangState) -> bool {
-                if state.trace.is_some() {
-                    state.next_event_to_execute >= $crate::NumberOfTraces::number_of_traces(lang)
-                } else {
-                    false
-                }
-            }
-
             pub fn is_transition_silent(state: &$crate::LangState) -> bool {
                 //only the trace selection is silent
                 state.trace.is_none()
@@ -382,6 +374,14 @@ pub mod semantics {
         } else {
             // first step: select a trace
             (0..lang.number_of_traces()).collect()
+        }
+    }
+
+    pub fn is_final_state(lang: &FiniteLanguage, state: &LangState) -> bool {
+        if let Some(trace) = state.trace {
+            state.next_event_to_execute == lang.traces[trace].len()
+        } else {
+            false
         }
     }
 }

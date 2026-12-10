@@ -514,6 +514,14 @@ pub mod semantics {
             (0..lang.number_of_traces()).collect()
         }
     }
+
+    pub fn is_final_state(lang: &FiniteStochasticLanguage, state: &LangState) -> bool {
+        if let Some(trace) = state.trace {
+            state.next_event_to_execute == lang.traces.get_index(trace).unwrap().0.len()
+        } else {
+            false
+        }
+    }
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]
@@ -534,7 +542,7 @@ mod tests {
         StochasticNondeterministicFiniteAutomaton,
         ebi_objects::finite_stochastic_language::{
             FiniteStochasticLanguage,
-            semantics::{get_initial_state, is_final_state},
+            semantics::{execute_transition, get_initial_state, is_final_state},
         },
         traits::number_of_traces::NumberOfTraces,
     };
@@ -593,5 +601,19 @@ mod tests {
         let mut state = get_initial_state(&slang).unwrap();
 
         assert!(!is_final_state(&slang, &state));
+
+        execute_transition(&mut state, 0);
+
+        assert!(!is_final_state(&slang, &state));
+
+        execute_transition(&mut state, 0);
+
+        println!("{:?}", state);
+
+        assert!(!is_final_state(&slang, &state));
+
+        execute_transition(&mut state, 0);
+
+        assert!(is_final_state(&slang, &state));
     }
 }
