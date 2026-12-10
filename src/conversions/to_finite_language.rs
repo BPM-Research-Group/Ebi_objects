@@ -1,18 +1,18 @@
-use std::collections::HashSet;
-
-use fnv::FnvBuildHasher;
-
 use crate::{
-    Activity, ActivityKey, CompressedEventLog, CompressedEventLogXes, EventLogOcel,
-    EventLogTraceAttributes, EventLogXes,
+    ActivityKey, CompressedEventLog, CompressedEventLogXes, EventLogOcel, EventLogTraceAttributes,
+    EventLogXes,
     ebi_objects::{
         compressed_event_log_event_attributes::CompressedEventLogEventAttributes,
         compressed_event_log_trace_attributes::CompressedEventLogTraceAttributes,
-        event_log::EventLog, event_log_csv::EventLogCsv,
-        event_log_event_attributes::EventLogEventAttributes, event_log_python::EventLogPython,
-        finite_language::FiniteLanguage, finite_stochastic_language::FiniteStochasticLanguage,
+        event_log::EventLog,
+        event_log_csv::EventLogCsv,
+        event_log_event_attributes::EventLogEventAttributes,
+        event_log_python::EventLogPython,
+        finite_language::{FiniteLanguage, Set},
+        finite_stochastic_language::FiniteStochasticLanguage,
     },
 };
+use std::collections::HashSet;
 
 impl From<EventLog> for FiniteLanguage {
     fn from(value: EventLog) -> Self {
@@ -23,7 +23,7 @@ impl From<EventLog> for FiniteLanguage {
             ..
         } = value;
 
-        let map: HashSet<Vec<Activity>, FnvBuildHasher> = traces.into_iter().collect();
+        let map: Set = traces.into_iter().collect();
 
         FiniteLanguage::from((activity_key, map))
     }
@@ -81,8 +81,8 @@ impl From<HashSet<Vec<String>>> for FiniteLanguage {
     }
 }
 
-impl From<(ActivityKey, HashSet<Vec<Activity>, FnvBuildHasher>)> for FiniteLanguage {
-    fn from(value: (ActivityKey, HashSet<Vec<Activity>, FnvBuildHasher>)) -> Self {
+impl From<(ActivityKey, Set)> for FiniteLanguage {
+    fn from(value: (ActivityKey, Set)) -> Self {
         Self {
             activity_key: value.0,
             traces: value.1,

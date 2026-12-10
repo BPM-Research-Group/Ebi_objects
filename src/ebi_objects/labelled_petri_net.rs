@@ -961,7 +961,7 @@ pub mod semantics {
         }
 
         /// A marking denotes a state of a Petri net.
-        /// 
+        ///
         /// An [LPNMarking] can be used to traverse the markings of a Petri net.
         #[derive(Clone, PartialEq, Eq, Hash)]
         pub struct Marking {

@@ -3,9 +3,7 @@ use crate::{
     IntoTraceProbabilityIterator, TranslateActivityKey,
     constants::ebi_object::EbiObject,
     iterators::{
-        parallel_ref_probability_trace_iterator::ParallelRefProbabilityTraceIterator,
-        parallel_ref_trace_iterator::ParallelRefTraceIterator,
-        ref_trace_iterator::RefTraceIterator,
+        parallel_ref_trace_iterator::ParallelRefTraceIterator, ref_trace_iterator::RefTraceIterator,
     },
     line_reader::LineReader,
     traits::{
@@ -22,32 +20,31 @@ use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_bpmn::ebi_arithmetic::{Fraction, One, Signed, Zero};
 use ebi_derive::ActivityKey;
 use fnv::FnvBuildHasher;
+use indexmap::{
+    IndexMap,
+    map::{IntoIter, Iter, MutableKeys},
+};
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator};
 use std::{
-    collections::{
-        HashMap,
-        hash_map::{IntoIter, Iter},
-    },
     fmt,
     io::{BufRead, Write},
 };
+
+pub(crate) type Map = IndexMap<Vec<Activity>, Fraction, FnvBuildHasher>;
 
 pub const HEADER: &str = "finite stochastic language";
 
 #[derive(Clone, Debug, ActivityKey)]
 pub struct FiniteStochasticLanguage {
     pub activity_key: ActivityKey,
-    pub traces: HashMap<Vec<Activity>, Fraction, FnvBuildHasher>,
+    pub traces: Map,
 }
 
 impl FiniteStochasticLanguage {
     /**
      * Does not normalise the distribution.
      */
-    pub fn new_raw(
-        traces: HashMap<Vec<Activity>, Fraction, FnvBuildHasher>,
-        activity_key: ActivityKey,
-    ) -> Self {
+    pub fn new_raw(traces: Map, activity_key: ActivityKey) -> Self {
         Self {
             activity_key,
             traces,
@@ -78,11 +75,11 @@ impl FiniteStochasticLanguage {
         }
     }
 
-    pub fn new_hashmap() -> HashMap<Vec<Activity>, Fraction, FnvBuildHasher> {
-        HashMap::<_, _, FnvBuildHasher>::default()
+    pub fn new_hashmap() -> Map {
+        Map::default()
     }
 
-    pub fn normalise_before(traces: &mut HashMap<Vec<String>, Fraction>) {
+    pub fn normalise_before(traces: &mut IndexMap<Vec<String>, Fraction, FnvBuildHasher>) {
         if !traces.is_empty() {
             let sum = traces.values().fold(Fraction::zero(), |mut x, y| {
                 x += y;
@@ -142,24 +139,7 @@ impl FiniteStochasticLanguage {
     where
         F: FnMut(&Vec<Activity>) -> bool,
     {
-        //get our hands free to change the traces without cloning
-        let mut traces = HashMap::default();
-        std::mem::swap(&mut self.traces, &mut traces);
-
-        traces = traces
-            .into_iter()
-            .filter_map(|(mut trace, probability)| {
-                if f(&mut trace) {
-                    Some((trace, probability))
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        //swap the the traces back
-        std::mem::swap(&mut self.traces, &mut traces);
-
+        self.traces.retain2(|trace, _| f(trace));
         self.normalise();
     }
 
@@ -207,15 +187,10 @@ impl TranslateActivityKey for FiniteStochasticLanguage {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
-        //a hashmap needs to be rebuilt, unfortunately
-        let translated_traces: HashMap<Vec<Activity>, Fraction, FnvBuildHasher> = self
-            .traces
-            .drain() // `drain` is used to take ownership of the original traces (use `into_iter()` or `drain()` if we want to consume)
-            .map(|(trace, fraction)| (translator.translate_trace(&trace), fraction))
-            .collect();
-
-        // Update the traces in the language with the translated ones
-        self.traces = translated_traces;
+        self.traces.retain2(|trace, _| {
+            translator.translate_trace_mut(trace);
+            true
+        });
 
         self.activity_key = to_activity_key.clone();
     }
@@ -433,40 +408,36 @@ impl IntoRefTraceIterator for FiniteStochasticLanguage {
     }
 
     fn par_iter_traces(&self) -> ParallelRefTraceIterator<'_> {
-        ParallelRefTraceIterator::HashMap((&self.traces).into())
+        ParallelRefTraceIterator::HashMap(self.traces.par_keys())
     }
 }
 
 impl IntoRefProbabilityIterator for FiniteStochasticLanguage {
-    fn iter_probabilities(
-        &self,
-    ) -> std::collections::hash_map::Values<'_, Vec<Activity>, Fraction> {
+    fn iter_probabilities(&self) -> indexmap::map::Values<'_, Vec<Activity>, Fraction> {
         self.traces.values()
     }
 }
 
 impl IntoRefTraceProbabilityIterator for FiniteStochasticLanguage {
-    fn iter_traces_probabilities(
-        &'_ self,
-    ) -> std::collections::hash_map::Iter<'_, Vec<Activity>, Fraction> {
+    fn iter_traces_probabilities(&'_ self) -> indexmap::map::Iter<'_, Vec<Activity>, Fraction> {
         self.traces.iter()
     }
 
-    fn par_iter_traces_probabilities(&'_ self) -> ParallelRefProbabilityTraceIterator<'_> {
-        self.into()
+    fn par_iter_traces_probabilities(
+        &'_ self,
+    ) -> indexmap::map::rayon::ParIter<'_, Vec<Activity>, Fraction> {
+        self.traces.par_iter()
     }
 }
 
 impl IntoTraceProbabilityIterator for FiniteStochasticLanguage {
-    fn into_iter_trace_probabilities(
-        self,
-    ) -> std::collections::hash_map::IntoIter<Vec<Activity>, Fraction> {
+    fn into_iter_trace_probabilities(self) -> indexmap::map::IntoIter<Vec<Activity>, Fraction> {
         self.traces.into_iter()
     }
 
     fn into_par_iter_trace_probabilities(
         self,
-    ) -> rayon::collections::hash_map::IntoIter<Vec<Activity>, Fraction> {
+    ) -> indexmap::map::rayon::IntoParIter<Vec<Activity>, Fraction> {
         self.traces.into_par_iter()
     }
 }
@@ -490,7 +461,7 @@ impl<'a> IntoIterator for &'a FiniteStochasticLanguage {
 }
 
 impl IntoParallelIterator for FiniteStochasticLanguage {
-    type Iter = rayon::collections::hash_map::IntoIter<Vec<Activity>, Fraction>;
+    type Iter = indexmap::map::rayon::IntoParIter<Vec<Activity>, Fraction>;
     type Item = (Vec<Activity>, Fraction);
 
     fn into_par_iter(self) -> Self::Iter {
@@ -499,7 +470,7 @@ impl IntoParallelIterator for FiniteStochasticLanguage {
 }
 
 impl<'a> IntoParallelIterator for &'a FiniteStochasticLanguage {
-    type Iter = rayon::collections::hash_map::Iter<'a, Vec<Activity>, Fraction>;
+    type Iter = indexmap::map::rayon::ParIter<'a, Vec<Activity>, Fraction>;
     type Item = (&'a Vec<Activity>, &'a Fraction);
 
     fn into_par_iter(self) -> Self::Iter {

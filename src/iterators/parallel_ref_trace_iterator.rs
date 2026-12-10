@@ -1,13 +1,14 @@
 use crate::{Activity, Attribute};
 use ebi_bpmn::ebi_arithmetic::Fraction;
 use fnv::FnvBuildHasher;
+use indexmap::{IndexMap, IndexSet};
 use intmap::IntMap;
 use process_mining::core::event_data::case_centric::AttributeValue;
 use rayon::iter::{
     IndexedParallelIterator, ParallelIterator,
     plumbing::{Consumer, Producer, ProducerCallback, UnindexedConsumer, bridge},
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /**
  * A parallel iterator over references to traces.
@@ -24,7 +25,7 @@ pub enum ParallelRefTraceIterator<'a> {
         ParallelVecTupleIterator<'a, Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>>,
     ),
     HashSet(ParallelHashSetIterator<'a, Vec<Activity>>),
-    HashMap(ParallelHashMapKeysIterator<'a, Vec<Activity>, Fraction>),
+    HashMap(indexmap::map::rayon::ParKeys<'a, Vec<Activity>, Fraction>),
 }
 
 impl<'a> ParallelIterator for ParallelRefTraceIterator<'a> {
@@ -85,11 +86,11 @@ impl<'a> IndexedParallelIterator for ParallelRefTraceIterator<'a> {
 }
 
 pub struct ParallelHashSetIterator<'a, K> {
-    iter: std::collections::hash_set::Iter<'a, K>,
+    iter: indexmap::set::Iter<'a, K>,
 }
 
-impl<'a, K, T> From<&'a HashSet<K, T>> for ParallelHashSetIterator<'a, K> {
-    fn from(value: &'a HashSet<K, T>) -> Self {
+impl<'a, K, T> From<&'a IndexSet<K, T>> for ParallelHashSetIterator<'a, K> {
+    fn from(value: &'a IndexSet<K, T>) -> Self {
         Self { iter: value.iter() }
     }
 }
@@ -125,7 +126,7 @@ impl<'a, K: Sync> IndexedParallelIterator for ParallelHashSetIterator<'a, K> {
 }
 
 struct ParallelHashSetIteratorProducer<'a, K> {
-    iter: std::collections::hash_set::Iter<'a, K>,
+    iter: indexmap::set::Iter<'a, K>,
     min: usize,
     max: usize,
 }
@@ -167,12 +168,12 @@ impl<'a, K: Sync> Producer for ParallelHashSetIteratorProducer<'a, K> {
 }
 
 struct ParallelHashSetIteratorIterator<'a, K> {
-    keys: std::collections::hash_set::Iter<'a, K>,
+    keys: indexmap::set::Iter<'a, K>,
     left: usize,
 }
 
 impl<'a, K> ParallelHashSetIteratorIterator<'a, K> {
-    fn new(mut keys: std::collections::hash_set::Iter<'a, K>, min: usize, max: usize) -> Self {
+    fn new(mut keys: indexmap::set::Iter<'a, K>, min: usize, max: usize) -> Self {
         if min > 0 {
             keys.nth(min - 1);
         }
@@ -229,12 +230,12 @@ impl<'a, K> DoubleEndedIterator for ParallelHashSetIteratorIterator<'a, K> {
 /// In order to iterate over the keys of a hashmap in parallel,
 /// we first need a struct that is the parallel iterator.
 pub struct ParallelHashMapKeysIterator<'a, K, V> {
-    keys: std::collections::hash_map::Keys<'a, K, V>,
+    keys: indexmap::map::Keys<'a, K, V>,
 }
 
 /// The parallel iterator can be created from a reference to a hashmap.
-impl<'a, K, V> From<&'a HashMap<K, V, FnvBuildHasher>> for ParallelHashMapKeysIterator<'a, K, V> {
-    fn from(value: &'a HashMap<K, V, FnvBuildHasher>) -> Self {
+impl<'a, K, V> From<&'a IndexMap<K, V, FnvBuildHasher>> for ParallelHashMapKeysIterator<'a, K, V> {
+    fn from(value: &'a IndexMap<K, V, FnvBuildHasher>) -> Self {
         Self { keys: value.keys() }
     }
 }
@@ -274,12 +275,12 @@ impl<'a, K: Sync, V: Sync> IndexedParallelIterator for ParallelHashMapKeysIterat
 
 /// We need an iterator similar to a slice iterator, but then one that works on the Keys trait.
 struct KeysIterator<'a, K, V> {
-    keys: std::collections::hash_map::Keys<'a, K, V>,
+    keys: indexmap::map::Keys<'a, K, V>,
     left: usize,
 }
 
 impl<'a, K, V> KeysIterator<'a, K, V> {
-    fn new(mut keys: std::collections::hash_map::Keys<'a, K, V>, min: usize, max: usize) -> Self {
+    fn new(mut keys: indexmap::map::Keys<'a, K, V>, min: usize, max: usize) -> Self {
         if min > 0 {
             keys.nth(min - 1);
         }
@@ -335,7 +336,7 @@ impl<'a, K, V> DoubleEndedIterator for KeysIterator<'a, K, V> {
 
 /// Rayon uses a splittable iterator, which is our "data producer".
 struct KeysIteratorDataProducer<'a, K, V> {
-    keys: std::collections::hash_map::Keys<'a, K, V>,
+    keys: indexmap::map::Keys<'a, K, V>,
     min: usize,
     max: usize,
 }
@@ -525,17 +526,16 @@ impl<'a, K, V> DoubleEndedIterator for ParallelVecTupleIteratorIterator<'a, K, V
 
 #[cfg(test)]
 mod tests {
-    use fnv::FnvBuildHasher;
-    use rayon::iter::ParallelIterator;
-    use std::collections::HashMap;
-
     use crate::iterators::parallel_ref_trace_iterator::{
         KeysIterator, ParallelHashMapKeysIterator,
     };
+    use fnv::FnvBuildHasher;
+    use indexmap::IndexMap;
+    use rayon::iter::ParallelIterator;
 
     #[test]
     fn keys_iterator() {
-        let mut umap = HashMap::<_, _, FnvBuildHasher>::default();
+        let mut umap = IndexMap::<_, _, FnvBuildHasher>::default();
         for i in 10..100 {
             umap.insert(i, i + 200);
         }
@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn par_keys_iterator() {
-        let mut umap: HashMap<i32, i32, FnvBuildHasher> = HashMap::default();
+        let mut umap: IndexMap<i32, i32, FnvBuildHasher> = IndexMap::default();
         for i in 10..100 {
             umap.insert(i, i + 200);
         }

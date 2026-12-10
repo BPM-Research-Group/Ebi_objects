@@ -180,6 +180,7 @@ pub use ebi_objects::event_log_trace_attributes::EventLogTraceAttributes;
 pub use ebi_objects::event_log_xes::EventLogXes;
 pub use ebi_objects::executions::Executions;
 pub use ebi_objects::finite_language::FiniteLanguage;
+pub use ebi_objects::finite_language::semantics::LangState;
 pub use ebi_objects::finite_stochastic_language::FiniteStochasticLanguage;
 pub use ebi_objects::finite_stochastic_partially_ordered_language::FiniteStochasticPartiallyOrderedLanguage;
 pub use ebi_objects::finite_stochastic_partially_ordered_language::semantics::FspolangMarking;

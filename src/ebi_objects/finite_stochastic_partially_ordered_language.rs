@@ -462,7 +462,7 @@ pub mod semantics {
         if state.trace.is_some() {
             state.event_2_executed.all()
         } else {
-            true
+            false
         }
     }
 

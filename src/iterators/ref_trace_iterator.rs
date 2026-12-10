@@ -11,8 +11,8 @@ pub enum RefTraceIterator<'a> {
     VecTupleHashMap(VecTupleIterator<'a, Vec<Activity>, HashMap<String, u64, FnvBuildHasher>>),
     VecTupleIntMap(VecTupleIterator<'a, Vec<Activity>, IntMap<Attribute, AttributeValue>>),
     VecTupleVecIntMap(VecTupleIterator<'a, Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>>),
-    HashSet(std::collections::hash_set::Iter<'a, Vec<Activity>>),
-    Keys(std::collections::hash_map::Keys<'a, Vec<Activity>, Fraction>),
+    HashSet(indexmap::set::Iter<'a, Vec<Activity>>),
+    Keys(indexmap::map::Keys<'a, Vec<Activity>, Fraction>),
 }
 
 impl<'a> Iterator for RefTraceIterator<'a> {

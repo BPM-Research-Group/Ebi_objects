@@ -1,7 +1,6 @@
 use crate::{
     Activity, Attribute,
     iterators::{
-        parallel_ref_probability_trace_iterator::ParallelRefProbabilityTraceIterator,
         parallel_ref_trace_iterator::ParallelRefTraceIterator,
         parallel_trace_iterator::ParallelTraceIterator, ref_trace_iterator::RefTraceIterator,
         trace_iterator::TraceIterator,
@@ -26,26 +25,23 @@ pub trait IntoTraceIterator {
 }
 
 pub trait IntoRefProbabilityIterator {
-    fn iter_probabilities(&self)
-    -> std::collections::hash_map::Values<'_, Vec<Activity>, Fraction>;
+    fn iter_probabilities(&self) -> indexmap::map::Values<'_, Vec<Activity>, Fraction>;
 }
 
 pub trait IntoTraceProbabilityIterator {
-    fn into_iter_trace_probabilities(
-        self,
-    ) -> std::collections::hash_map::IntoIter<Vec<Activity>, Fraction>;
+    fn into_iter_trace_probabilities(self) -> indexmap::map::IntoIter<Vec<Activity>, Fraction>;
 
     fn into_par_iter_trace_probabilities(
         self,
-    ) -> rayon::collections::hash_map::IntoIter<Vec<Activity>, Fraction>;
+    ) -> indexmap::map::rayon::IntoParIter<Vec<Activity>, Fraction>;
 }
 
 pub trait IntoRefTraceProbabilityIterator {
-    fn iter_traces_probabilities(
-        &'_ self,
-    ) -> std::collections::hash_map::Iter<'_, Vec<Activity>, Fraction>;
+    fn iter_traces_probabilities(&'_ self) -> indexmap::map::Iter<'_, Vec<Activity>, Fraction>;
 
-    fn par_iter_traces_probabilities(&'_ self) -> ParallelRefProbabilityTraceIterator<'_>;
+    fn par_iter_traces_probabilities(
+        &'_ self,
+    ) -> indexmap::map::rayon::ParIter<'_, Vec<Activity>, Fraction>;
 }
 
 impl IntoRefTraceIterator for Vec<(Vec<Activity>, HashMap<String, u64, FnvBuildHasher>)> {

@@ -1,17 +1,19 @@
 use crate::{
-    Activity, ActivityKey, CompressedEventLog, CompressedEventLogXes, EventLogOcel,
-    EventLogTraceAttributes, EventLogXes, NumberOfTraces,
+    ActivityKey, CompressedEventLog, CompressedEventLogXes, EventLogOcel, EventLogTraceAttributes,
+    EventLogXes, NumberOfTraces,
     ebi_objects::{
         compressed_event_log_event_attributes::CompressedEventLogEventAttributes,
         compressed_event_log_trace_attributes::CompressedEventLogTraceAttributes,
-        event_log::EventLog, event_log_csv::EventLogCsv,
-        event_log_event_attributes::EventLogEventAttributes, event_log_python::EventLogPython,
-        finite_stochastic_language::FiniteStochasticLanguage,
+        event_log::EventLog,
+        event_log_csv::EventLogCsv,
+        event_log_event_attributes::EventLogEventAttributes,
+        event_log_python::EventLogPython,
+        finite_stochastic_language::{FiniteStochasticLanguage, Map},
     },
 };
 use ebi_bpmn::ebi_arithmetic::{Fraction, f};
 use fnv::FnvBuildHasher;
-use std::collections::{HashMap, hash_map::Entry};
+use indexmap::{IndexMap, map::Entry};
 
 impl From<EventLog> for FiniteStochasticLanguage {
     fn from(value: EventLog) -> Self {
@@ -45,11 +47,11 @@ impl From<EventLog> for FiniteStochasticLanguage {
     }
 }
 
-impl From<HashMap<Vec<String>, Fraction>> for FiniteStochasticLanguage {
+impl From<IndexMap<Vec<String>, Fraction, FnvBuildHasher>> for FiniteStochasticLanguage {
     /**
      * Normalises the distribution. Use new_raw to avoid normalisation.
      */
-    fn from(mut value: HashMap<Vec<String>, Fraction>) -> Self {
+    fn from(mut value: IndexMap<Vec<String>, Fraction, FnvBuildHasher>) -> Self {
         Self::normalise_before(&mut value);
         let mut activity_key = ActivityKey::default();
         let a_traces = value
@@ -63,21 +65,11 @@ impl From<HashMap<Vec<String>, Fraction>> for FiniteStochasticLanguage {
     }
 }
 
-impl
-    From<(
-        ActivityKey,
-        HashMap<Vec<Activity>, Fraction, FnvBuildHasher>,
-    )> for FiniteStochasticLanguage
-{
+impl From<(ActivityKey, Map)> for FiniteStochasticLanguage {
     /**
      * Normalises the distribution. Use new_raw to avoid normalisation.
      */
-    fn from(
-        value: (
-            ActivityKey,
-            HashMap<Vec<Activity>, Fraction, FnvBuildHasher>,
-        ),
-    ) -> Self {
+    fn from(value: (ActivityKey, Map)) -> Self {
         let mut result = Self {
             activity_key: value.0,
             traces: value.1,

@@ -14,22 +14,21 @@ use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
 use fnv::FnvBuildHasher;
-use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator};
-use std::{
-    collections::{
-        HashSet,
-        hash_set::{IntoIter, Iter},
-    },
-    fmt::Display,
-    io::BufRead,
+use indexmap::{
+    IndexSet,
+    set::{IntoIter, Iter, MutableValues},
 };
+use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator};
+use std::{fmt::Display, io::BufRead};
+
+pub(crate) type Set = IndexSet<Vec<Activity>, FnvBuildHasher>;
 
 pub const HEADER: &str = "finite language";
 
 #[derive(ActivityKey, Clone, Debug, Default)]
 pub struct FiniteLanguage {
     pub activity_key: ActivityKey,
-    pub traces: HashSet<Vec<Activity>, FnvBuildHasher>,
+    pub traces: Set,
 }
 
 impl FiniteLanguage {
@@ -39,19 +38,19 @@ impl FiniteLanguage {
     {
         Self {
             activity_key: obj.activity_key().clone(),
-            traces: Self::new_hashmap(),
+            traces: IndexSet::default(),
         }
     }
 
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
             activity_key,
-            traces: Self::new_hashmap(),
+            traces: Set::default(),
         }
     }
 
-    pub fn new_hashmap() -> HashSet<Vec<Activity>, FnvBuildHasher> {
-        HashSet::<_, FnvBuildHasher>::default()
+    pub fn new_hashmap() -> Set {
+        Set::default()
     }
 
     pub fn push_string(&mut self, trace: Vec<String>) {
@@ -69,7 +68,7 @@ impl FiniteLanguage {
         F: FnMut(&Vec<Activity>) -> bool,
     {
         //get our hands free to change the traces without cloning
-        let mut traces = HashSet::default();
+        let mut traces = Set::default();
         std::mem::swap(&mut self.traces, &mut traces);
 
         traces = traces
@@ -86,15 +85,11 @@ impl TranslateActivityKey for FiniteLanguage {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
 
-        //a hashmap needs to be rebuilt, unfortunately
-        let translated_traces: HashSet<Vec<Activity>, FnvBuildHasher> = self
-            .traces
-            .drain()
-            .map(|trace| translator.translate_trace(&trace))
-            .collect();
-
-        // Update the traces in the language with the translated ones
-        self.traces = translated_traces;
+        //An [IndexMap] keeps order and therefore we may change the traces directly without re-hashing
+        self.traces.retain2(|trace| {
+            translator.translate_trace_mut(trace);
+            true
+        });
 
         self.activity_key = to_activity_key.clone();
     }
@@ -201,7 +196,7 @@ impl Importable for FiniteLanguage {
             .next_line_index()
             .context("failed to read number of places")?;
 
-        let mut traces = HashSet::<Vec<Activity>, FnvBuildHasher>::default();
+        let mut traces = Set::default();
         let mut activity_key = ActivityKey::default();
         for trace_i in 0..number_of_traces {
             let number_of_events = lreader.next_line_index().with_context(|| {
@@ -277,7 +272,7 @@ impl<'a> IntoIterator for &'a FiniteLanguage {
 }
 
 impl IntoParallelIterator for FiniteLanguage {
-    type Iter = rayon::collections::hash_set::IntoIter<Vec<Activity>>;
+    type Iter = indexmap::set::rayon::IntoParIter<Vec<Activity>>;
     type Item = Vec<Activity>;
 
     fn into_par_iter(self) -> Self::Iter {
@@ -286,12 +281,104 @@ impl IntoParallelIterator for FiniteLanguage {
 }
 
 impl<'a> IntoParallelIterator for &'a FiniteLanguage {
-    type Iter = rayon::collections::hash_set::Iter<'a, Vec<Activity>>;
+    type Iter = indexmap::set::rayon::ParIter<'a, Vec<Activity>>;
     type Item = &'a Vec<Activity>;
 
     fn into_par_iter(self) -> Self::Iter {
         self.traces.par_iter()
     }
+}
+
+pub mod semantics {
+    use crate::FiniteLanguage;
+    use std::fmt::{Display, Formatter};
+
+    #[derive(Clone, Eq, PartialEq, Hash, Debug)]
+    pub struct LangState {
+        /// The number of the trace if it has been selected.
+        trace: Option<usize>,
+        next_event_to_execute: usize,
+    }
+
+    impl Display for LangState {
+        fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            write!(
+                f,
+                "trace: {:?}, next event: {:?}",
+                self.trace, self.next_event_to_execute
+            )
+        }
+    }
+
+    macro_rules! semantics_for_lang {
+        ($t:ty) => {
+            pub fn get_initial_state(lang: &$t) -> Option<$crate::LangState> {
+                if !$crate::NumberOfTraces::number_of_traces(lang) == 0 {
+                    Some(LangState {
+                        trace: None,
+                        next_event_to_execute: 0,
+                    })
+                } else {
+                    None
+                }
+            }
+
+            pub fn execute_transition(
+                state: &mut $crate::LangState,
+                transition: $crate::TransitionIndex,
+            ) {
+                if state.trace.is_some() {
+                    // transition = event
+                    state.next_event_to_execute += 1;
+                } else {
+                    // transition = select trace
+                    state.trace = Some(transition);
+                    state.next_event_to_execute = 0;
+                }
+            }
+
+            pub fn is_final_state(lang: &$t, state: &$crate::LangState) -> bool {
+                if state.trace.is_some() {
+                    state.next_event_to_execute >= $crate::NumberOfTraces::number_of_traces(lang)
+                } else {
+                    true
+                }
+            }
+
+            pub fn is_transition_silent(state: &$crate::LangState) -> bool {
+                //only the trace selection is silent
+                state.trace.is_none()
+            }
+
+            pub fn get_transition_activity(
+                lang: &$t,
+                state: &$crate::LangState,
+            ) -> Option<$crate::Activity> {
+                lang.traces
+                    .get_index(state.trace?)?
+                    .get(state.next_event_to_execute)
+                    .copied()
+            }
+
+            pub fn get_enabled_transitions(
+                lang: &$t,
+                state: &$crate::LangState,
+            ) -> Vec<$crate::TransitionIndex> {
+                if let Some(trace) = state.trace {
+                    // once a trace is selected, every transition is an event
+                    if state.next_event_to_execute < lang.traces.get_index(trace).unwrap().len() {
+                        vec![0]
+                    } else {
+                        vec![]
+                    }
+                } else {
+                    // first step: select a trace
+                    (0..$crate::NumberOfTraces::number_of_traces(lang)).collect()
+                }
+            }
+        };
+    }
+    semantics_for_lang!(FiniteLanguage);
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]

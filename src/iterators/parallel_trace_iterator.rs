@@ -505,7 +505,7 @@ impl<'a> Producer for ParallelTraceProbabilitiesIteratorProducer<'a> {
 }
 
 struct ParallelTraceProbabilitiesIteratorIterator<'a> {
-    iter: std::collections::hash_map::Iter<'a, Vec<Activity>, Fraction>,
+    iter: indexmap::map::Iter<'a, Vec<Activity>, Fraction>,
     left: usize,
 }
 
