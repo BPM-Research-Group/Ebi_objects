@@ -1131,7 +1131,7 @@ pub mod semantics {
                         $crate::anyhow::Context::with_context(marking
                             .marking
                             .decrease(*place, arc_weight)
-                            , || format!("transition {} is not enabled", transition))?;
+                            , || format!("Transition {} is not enabled.", transition))?;
 
                         //update the enabled transitions; some transitions might be disabled by this execution
                         for transition_t in &self.place2output_transitions[*place] {
@@ -1144,7 +1144,7 @@ pub mod semantics {
                         $crate::anyhow::Context::with_context(marking
                             .marking
                             .increase(*place, arc_weight)
-                            , || format!("when firing transition {}", transition))?;
+                            , || format!("Could not fire transition {}.", transition))?;
 
                         //update the enabled transitions; some transitions might be enabled by this execution
                         for transition_t in &self.place2output_transitions[*place] {
@@ -1155,7 +1155,8 @@ pub mod semantics {
                     Ok(())
                 }
 
-                fn compute_enabled_transitions(&self, marking: &mut $crate::LPNMarking) {
+                /// Compute the enabled transitions cache of an [crate::LPNMarking].
+                pub fn compute_enabled_transitions(&self, marking: &mut $crate::LPNMarking) {
                     marking.number_of_enabled_transitions = 0;
                     marking.enabled_transitions.fill(false);
                     for transition in 0..self.get_number_of_transitions() {
