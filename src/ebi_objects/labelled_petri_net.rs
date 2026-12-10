@@ -894,7 +894,7 @@ impl Graphable for LabelledPetriNet {
 }
 
 pub mod semantics {
-    use crate::LabelledPetriNet;
+    use crate::{LPNMarking, LabelledPetriNet, TransitionIndex};
 
     pub(crate) mod marking {
         use bitvec::vec::BitVec;
@@ -1121,33 +1121,6 @@ pub mod semantics {
                     result
                 }
 
-                fn compute_enabled_transition(
-                    &self,
-                    marking: &mut $crate::LPNMarking,
-                    transition: $crate::TransitionIndex,
-                ) -> bool {
-                    for (in_place_pos, in_place) in
-                        self.transition2input_places[transition].iter().enumerate()
-                    {
-                        if marking.marking.place2token[*in_place]
-                            < self.transition2input_places_cardinality[transition][in_place_pos]
-                        {
-                            if marking.enabled_transitions[transition] {
-                                marking.enabled_transitions.set(transition, false);
-                                marking.number_of_enabled_transitions -= 1;
-                            }
-                            return false;
-                        }
-                    }
-
-                    if !marking.enabled_transitions[transition] {
-                        marking.enabled_transitions.set(transition, true);
-                        marking.number_of_enabled_transitions += 1;
-                    }
-
-                    true
-                }
-
                 pub fn execute_transition(
                     &self,
                     marking: &mut $crate::LPNMarking,
@@ -1195,6 +1168,35 @@ pub mod semantics {
     pub(crate) use semantics_for_lpn;
 
     semantics_for_lpn!(LabelledPetriNet);
+
+    impl LabelledPetriNet {
+        fn compute_enabled_transition(
+            &self,
+            marking: &mut LPNMarking,
+            transition: TransitionIndex,
+        ) -> bool {
+            for (in_place_pos, in_place) in
+                self.transition2input_places[transition].iter().enumerate()
+            {
+                if marking.marking.place2token[*in_place]
+                    < self.transition2input_places_cardinality[transition][in_place_pos]
+                {
+                    if marking.enabled_transitions[transition] {
+                        marking.enabled_transitions.set(transition, false);
+                        marking.number_of_enabled_transitions -= 1;
+                    }
+                    return false;
+                }
+            }
+
+            if !marking.enabled_transitions[transition] {
+                marking.enabled_transitions.set(transition, true);
+                marking.number_of_enabled_transitions += 1;
+            }
+
+            true
+        }
+    }
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]

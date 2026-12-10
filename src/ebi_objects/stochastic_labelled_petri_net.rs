@@ -633,9 +633,47 @@ impl Graphable for StochasticLabelledPetriNet {
 }
 
 mod semantics {
-    use crate::{StochasticLabelledPetriNet, ebi_objects::labelled_petri_net::semantics::semantics_for_lpn};
+    use crate::{
+        LPNMarking, StochasticLabelledPetriNet, TransitionIndex,
+        ebi_objects::labelled_petri_net::semantics::semantics_for_lpn,
+    };
+    use ebi_bpmn::ebi_arithmetic::Signed;
 
     semantics_for_lpn!(StochasticLabelledPetriNet);
+
+    impl StochasticLabelledPetriNet {
+        fn compute_enabled_transition(
+            &self,
+            marking: &mut LPNMarking,
+            transition: TransitionIndex,
+        ) -> bool {
+            for (in_place_pos, in_place) in
+                self.transition2input_places[transition].iter().enumerate()
+            {
+                if marking.marking.place2token[*in_place]
+                    < self.transition2input_places_cardinality[transition][in_place_pos]
+                    || !self.weights[transition].is_positive()
+                {
+                    if marking.enabled_transitions[transition] {
+                        marking.enabled_transitions.set(transition, false);
+                        marking.number_of_enabled_transitions -= 1;
+                    }
+                    return false;
+                }
+            }
+
+            if !marking.enabled_transitions[transition] {
+                marking.enabled_transitions.set(transition, true);
+                marking.number_of_enabled_transitions += 1;
+            }
+
+            if !self.weights[transition].is_positive() {
+                return false;
+            }
+
+            true
+        }
+    }
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]
