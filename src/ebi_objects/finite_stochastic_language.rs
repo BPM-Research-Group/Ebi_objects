@@ -524,6 +524,45 @@ pub mod semantics {
     }
 }
 
+pub mod stochastic_semantics {
+    use crate::{
+        FiniteStochasticLanguage, LangState, TransitionIndex,
+        anyhow::{Result, anyhow},
+        ebi_objects::finite_stochastic_language::semantics::is_final_state,
+    };
+    use ebi_bpmn::ebi_arithmetic::{Fraction, One, Zero};
+    use std::sync::LazyLock;
+
+    static ONE: LazyLock<Fraction> = LazyLock::new(|| Fraction::one());
+
+    pub fn get_transition_weight<'a> (
+        slang: &'a FiniteStochasticLanguage,
+        state: &LangState,
+        transition: TransitionIndex,
+    ) -> Result<&'a Fraction> {
+        if state.has_trace_been_selected() {
+            Ok(slang
+                .traces
+                .get_index(transition)
+                .ok_or_else(|| anyhow!("Transition not found."))?
+                .1)
+        } else {
+            Ok(&*ONE)
+        }
+    }
+
+    pub fn get_total_weight_of_enabled_transitions(
+        lang: &FiniteStochasticLanguage,
+        state: &LangState,
+    ) -> Result<Fraction> {
+        if is_final_state(lang, state) {
+            Ok(Fraction::zero())
+        } else {
+            Ok(Fraction::one())
+        }
+    }
+}
+
 #[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for FiniteStochasticLanguage {
     fn test_activity_key(&self) {
