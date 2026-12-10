@@ -1473,7 +1473,7 @@ pub mod semantics {
     ($t:ident) => {
 
         /// Returns the initial state of the tree, if there is any.
-        pub fn get_initial_state(tree: &$t) -> Option<TreeMarking> {
+        pub fn get_initial_state(tree: &$t) -> Option<$crate::TreeMarking> {
             if tree.tree.is_empty() {
                 None
             } else {

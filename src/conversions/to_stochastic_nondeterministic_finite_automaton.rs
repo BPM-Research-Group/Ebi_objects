@@ -5,7 +5,7 @@ use crate::{
     FiniteStochasticLanguage, HasActivityKey, NumberOfTraces,
     StochasticDeterministicFiniteAutomaton, StochasticDirectlyFollowsModel,
     StochasticNondeterministicFiniteAutomaton, StochasticProcessTree,
-    ebi_objects::stochastic_process_tree::{
+    ebi_objects::stochastic_process_tree::semantics::{
         execute_transition_unchecked, get_enabled_transitions, get_initial_state,
         get_total_weight_of_enabled_transitions, get_transition_activity, get_transition_weight,
     },

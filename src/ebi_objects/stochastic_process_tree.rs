@@ -1,15 +1,7 @@
 use super::process_tree::graph::Gateway;
 use crate::{
-    Activity, ActivityKey, EbiObject, Exportable, Importable, TreeMarking, TreeNode, TreeOperator,
-    ebi_objects::{
-        labelled_petri_net::TransitionIndex,
-        process_tree::{
-            edit::tree_edit,
-            graph::tree_graphable,
-            semantics::{NodeState, tree_semantics},
-            tree,
-        },
-    },
+    ActivityKey, EbiObject, Exportable, Importable, TreeNode, TreeOperator,
+    ebi_objects::process_tree::{edit::tree_edit, graph::tree_graphable, tree},
     line_reader::LineReader,
     traits::{
         graphable,
@@ -529,39 +521,50 @@ impl Exportable for StochasticProcessTree {
     }
 }
 
-tree_semantics!(StochasticProcessTree);
-tree_graphable!(StochasticProcessTree);
-
-pub fn get_transition_weight<'a>(
-    tree: &'a StochasticProcessTree,
-    _state: &TreeMarking,
-    transition: TransitionIndex,
-) -> Option<&'a Fraction> {
-    if transition < tree.number_of_leaves() {
-        tree.transition_2_weight.get(transition)
-    } else {
-        Some(&tree.termination_weight)
-    }
-}
-
-pub fn get_total_weight_of_enabled_transitions(
-    tree: &StochasticProcessTree,
-    state: &TreeMarking,
-) -> Fraction {
-    let mut sum = if !state.terminated && can_terminate(tree, state, tree.root()) {
-        tree.termination_weight.clone()
-    } else {
-        Fraction::zero()
+pub mod semantics {
+    use crate::{
+        Activity, NodeState, StochasticProcessTree, TransitionIndex, TreeMarking, TreeNode,
+        TreeOperator,
+        anyhow::{Result, anyhow},
+        ebi_objects::process_tree::semantics::tree_semantics,
     };
+    use ebi_bpmn::ebi_arithmetic::{Fraction, Zero};
 
-    for (transition, node) in tree.leaves().iter().enumerate() {
-        if can_execute(tree, state, *node) {
-            sum += &tree.transition_2_weight[transition];
+    tree_semantics!(StochasticProcessTree);
+
+    pub fn get_transition_weight<'a>(
+        tree: &'a StochasticProcessTree,
+        _state: &TreeMarking,
+        transition: TransitionIndex,
+    ) -> Option<&'a Fraction> {
+        if transition < tree.number_of_leaves() {
+            tree.transition_2_weight.get(transition)
+        } else {
+            Some(&tree.termination_weight)
         }
     }
 
-    sum
+    pub fn get_total_weight_of_enabled_transitions(
+        tree: &StochasticProcessTree,
+        state: &TreeMarking,
+    ) -> Fraction {
+        let mut sum = if !state.terminated && can_terminate(tree, state, tree.root()) {
+            tree.termination_weight.clone()
+        } else {
+            Fraction::zero()
+        };
+
+        for (transition, node) in tree.leaves().iter().enumerate() {
+            if can_execute(tree, state, *node) {
+                sum += &tree.transition_2_weight[transition];
+            }
+        }
+
+        sum
+    }
 }
+
+tree_graphable!(StochasticProcessTree);
 
 mod edit {
     use crate::{StochasticProcessTree, TreeNode};
@@ -607,7 +610,7 @@ impl TestActivityKey for StochasticProcessTree {
 pub mod tests {
     use crate::{
         HasActivityKey, ProcessTreeMarkupLanguage, StochasticProcessTree,
-        ebi_objects::stochastic_process_tree::{
+        ebi_objects::stochastic_process_tree::semantics::{
             can_execute, can_terminate, execute_transition, get_enabled_transitions,
             get_initial_state, get_total_weight_of_enabled_transitions, get_transition_activity,
             is_final_state,
