@@ -41,7 +41,7 @@ impl TryFrom<&LabelledPetriNet> for process_mining::PetriNet {
             //create transitions
             for transition in 0..lpn.transition2input_places.len() {
                 let new_transition = result.add_transition(
-                    lpn.get_transition_label(transition)
+                    lpn.transition_to_activity(transition)
                         .map(|activity| lpn.activity_key.activity_to_label(&activity).to_string()),
                     None,
                 );

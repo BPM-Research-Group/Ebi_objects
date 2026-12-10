@@ -79,7 +79,7 @@ impl TryFrom<LabelledPetriNet> for BusinessProcessModelAndNotation {
 
                 // each transition is translated into an input and an output element
                 let (input_element, output_element) =
-                    match (ain, value.get_transition_label(transition)) {
+                    match (ain, value.transition_to_activity(transition)) {
                         (Card::Zero, None) => {
                             let inp = c.add_gateway(parent, GatewayType::Exclusive)?;
                             let out = c.add_gateway(parent, GatewayType::Parallel)?;

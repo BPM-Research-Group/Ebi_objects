@@ -109,7 +109,7 @@ impl LabelledPetriNet {
         self.labels[transition].is_none()
     }
 
-    pub fn get_transition_label(&self, transition: TransitionIndex) -> Option<Activity> {
+    pub fn transition_to_activity(&self, transition: TransitionIndex) -> Option<Activity> {
         self.labels[transition]
     }
 
@@ -589,7 +589,7 @@ impl fmt::Display for LabelledPetriNet {
             for transition in 0..self.transition2input_places.len() {
                 writeln!(f, "# transition {}", transition)?;
 
-                if let Some(activity) = self.get_transition_label(transition) {
+                if let Some(activity) = self.transition_to_activity(transition) {
                     writeln!(
                         f,
                         "label {}",
@@ -839,7 +839,7 @@ impl Graphable for LabelledPetriNet {
             }
 
             for transition in 0..self.transition2input_places.len() {
-                let node = if let Some(activity) = self.get_transition_label(transition) {
+                let node = if let Some(activity) = self.transition_to_activity(transition) {
                     graphable::create_transition(
                         &mut graph,
                         self.activity_key.activity_to_label(&activity),
