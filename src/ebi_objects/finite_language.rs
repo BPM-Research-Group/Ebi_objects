@@ -319,7 +319,7 @@ pub mod semantics {
     macro_rules! semantics_for_lang {
         ($t:ty) => {
             pub fn get_initial_state(lang: &$t) -> Option<$crate::LangState> {
-                if !$crate::NumberOfTraces::number_of_traces(lang) == 0 {
+                if $crate::NumberOfTraces::number_of_traces(lang) != 0 {
                     Some($crate::LangState {
                         trace: None,
                         next_event_to_execute: 0,

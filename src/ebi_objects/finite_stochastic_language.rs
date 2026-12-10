@@ -532,7 +532,9 @@ mod tests {
     use crate::{
         ProcessTreeMarkupLanguage, StochasticLabelledPetriNet,
         StochasticNondeterministicFiniteAutomaton,
-        ebi_objects::finite_stochastic_language::FiniteStochasticLanguage,
+        ebi_objects::finite_stochastic_language::{
+            FiniteStochasticLanguage, semantics::get_initial_state,
+        },
         traits::number_of_traces::NumberOfTraces,
     };
     use ebi_activity_key::{HasActivityKey, TestActivityKey, TranslateActivityKey};
@@ -580,5 +582,13 @@ mod tests {
 
         model2.test_activity_key();
         model1.test_activity_key();
+    }
+
+    #[test]
+    fn semantics() {
+        let fin = fs::read_to_string("testfiles/aa.slang").unwrap();
+        let slpn = fin.parse::<FiniteStochasticLanguage>().unwrap();
+
+        get_initial_state(&slpn).unwrap();
     }
 }
