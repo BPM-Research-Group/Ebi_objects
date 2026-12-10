@@ -533,7 +533,8 @@ mod tests {
         ProcessTreeMarkupLanguage, StochasticLabelledPetriNet,
         StochasticNondeterministicFiniteAutomaton,
         ebi_objects::finite_stochastic_language::{
-            FiniteStochasticLanguage, semantics::get_initial_state,
+            FiniteStochasticLanguage,
+            semantics::{get_initial_state, is_final_state},
         },
         traits::number_of_traces::NumberOfTraces,
     };
@@ -587,8 +588,10 @@ mod tests {
     #[test]
     fn semantics() {
         let fin = fs::read_to_string("testfiles/aa.slang").unwrap();
-        let slpn = fin.parse::<FiniteStochasticLanguage>().unwrap();
+        let slang = fin.parse::<FiniteStochasticLanguage>().unwrap();
 
-        get_initial_state(&slpn).unwrap();
+        let mut state = get_initial_state(&slang).unwrap();
+
+        assert!(!is_final_state(&slang, &state));
     }
 }

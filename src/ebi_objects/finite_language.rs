@@ -347,7 +347,7 @@ pub mod semantics {
                 if state.trace.is_some() {
                     state.next_event_to_execute >= $crate::NumberOfTraces::number_of_traces(lang)
                 } else {
-                    true
+                    false
                 }
             }
 
