@@ -185,7 +185,7 @@ pub use ebi_objects::finite_stochastic_partially_ordered_language::FiniteStochas
 pub use ebi_objects::finite_stochastic_partially_ordered_language::semantics::FspolangMarking;
 pub use ebi_objects::labelled_petri_net::LabelledPetriNet;
 pub use ebi_objects::labelled_petri_net::TransitionIndex;
-pub use ebi_objects::labelled_petri_net::semantics::marking::LPNMarking;
+pub use ebi_objects::labelled_petri_net::semantics::marking::{LPNMarking, Marking};
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
 pub use ebi_objects::language_of_alignments::Move;
 pub use ebi_objects::lola_net::LolaNet;
