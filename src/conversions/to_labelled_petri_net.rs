@@ -5,7 +5,7 @@ use crate::{
         deterministic_finite_automaton::DeterministicFiniteAutomaton,
         directly_follows_graph::DirectlyFollowsGraph,
         directly_follows_model::DirectlyFollowsModel,
-        labelled_petri_net::LabelledPetriNet,
+        labelled_petri_net::{LabelledPetriNet, semantics::marking::Marking},
         lola_net::LolaNet,
         partially_ordered_workflow_language::{PartiallyOrderedWorkflowLanguage, PowlNode},
         process_tree::{ProcessTree, TreeNode, TreeOperator},
@@ -15,7 +15,6 @@ use crate::{
         stochastic_labelled_petri_net::StochasticLabelledPetriNet,
         stochastic_process_tree::StochasticProcessTree,
     },
-    marking::Marking,
 };
 use ebi_activity_key::Activity;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Error, Result, anyhow};

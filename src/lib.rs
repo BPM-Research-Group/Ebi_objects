@@ -140,7 +140,6 @@ pub mod traits {
 /// Functions to read values from JSON structures in type-safe ways.
 pub mod json;
 mod line_reader;
-pub mod marking;
 pub mod strongly_connected_components;
 pub mod tests;
 
@@ -186,6 +185,7 @@ pub use ebi_objects::finite_stochastic_partially_ordered_language::FiniteStochas
 pub use ebi_objects::finite_stochastic_partially_ordered_language::semantics::FspolangMarking;
 pub use ebi_objects::labelled_petri_net::LabelledPetriNet;
 pub use ebi_objects::labelled_petri_net::TransitionIndex;
+pub use ebi_objects::labelled_petri_net::semantics::marking::LPNMarking;
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
 pub use ebi_objects::language_of_alignments::Move;
 pub use ebi_objects::lola_net::LolaNet;

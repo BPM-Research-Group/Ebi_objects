@@ -1,11 +1,6 @@
 use super::labelled_petri_net::LabelledPetriNet;
 use crate::{
-    Activity, ActivityKey, ActivityKeyTranslator, EbiObject, Exportable, Graphable, HasActivityKey,
-    Importable, Infoable, TranslateActivityKey,
-    ebi_objects::labelled_petri_net::TransitionIndex,
-    line_reader::LineReader,
-    marking::Marking,
-    traits::{
+    Activity, ActivityKey, ActivityKeyTranslator, EbiObject, Exportable, Graphable, HasActivityKey, Importable, Infoable, TranslateActivityKey, ebi_objects::labelled_petri_net::{TransitionIndex, semantics::marking::Marking}, line_reader::LineReader, traits::{
         graphable,
         importable::{ImporterParameter, ImporterParameterValues, from_string},
     },

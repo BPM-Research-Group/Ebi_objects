@@ -12,9 +12,11 @@ use crate::{
     Importable, Infoable, NondeterministicFiniteAutomaton,
     StochasticNondeterministicFiniteAutomaton, TranslateActivityKey,
     constants::ebi_object::EbiObject,
-    ebi_objects::partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage,
+    ebi_objects::{
+        labelled_petri_net::semantics::marking::Marking,
+        partially_ordered_workflow_language::PartiallyOrderedWorkflowLanguage,
+    },
     line_reader::LineReader,
-    marking::Marking,
     traits::{
         graphable,
         importable::{ImporterParameter, ImporterParameterValues, from_string},
@@ -888,6 +890,301 @@ impl Graphable for LabelledPetriNet {
         }
 
         Ok(graph)
+    }
+}
+
+pub mod semantics {
+    use crate::{LPNMarking, LabelledPetriNet, TransitionIndex, anyhow::Result};
+    use anyhow::Context;
+    use bitvec::bitvec;
+
+    pub(crate) mod marking {
+        use bitvec::vec::BitVec;
+        use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
+        use std::{
+            cmp::Ordering,
+            fmt::{Debug, Display, Formatter},
+            hash::Hasher,
+            ops::MulAssign,
+        };
+
+        #[derive(Clone)]
+        pub struct LPNMarking {
+            pub(crate) marking: Marking,
+            pub(crate) enabled_transitions: BitVec,
+            pub(crate) number_of_enabled_transitions: usize,
+        }
+
+        impl LPNMarking {
+            /**
+             * Returns whether all places are at least equal, and at least one has a larger number of tokens.
+             */
+            pub fn is_larger_than(&self, other: &Self) -> bool {
+                self.marking.is_larger_than(&other.marking)
+            }
+
+            pub fn is_larger_than_or_equal_to(&self, other: &Self) -> bool {
+                self.marking.is_larger_than_or_equal_to(&other.marking)
+            }
+
+            pub fn is_final(&self) -> bool {
+                self.number_of_enabled_transitions == 0
+            }
+        }
+
+        impl Eq for LPNMarking {}
+
+        impl std::hash::Hash for LPNMarking {
+            fn hash<H: Hasher>(&self, state: &mut H) {
+                self.marking.hash(state);
+            }
+        }
+
+        impl PartialEq for LPNMarking {
+            fn eq(&self, other: &Self) -> bool {
+                self.marking == other.marking
+            }
+        }
+
+        impl Display for LPNMarking {
+            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{}", self.marking)
+            }
+        }
+
+        impl Debug for LPNMarking {
+            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{:?}", self.marking)
+            }
+        }
+
+        #[derive(Clone, PartialEq, Eq, Hash)]
+        pub struct Marking {
+            pub place2token: Vec<u64>, //for each place: number of tokens in that place
+        }
+
+        impl Marking {
+            pub fn new(size: usize) -> Self {
+                Marking {
+                    place2token: vec![0; size],
+                }
+            }
+
+            pub fn get(&self, place: usize) -> u64 {
+                match self.place2token.get(place) {
+                    Some(x) => *x,
+                    None => 0,
+                }
+            }
+
+            pub fn get_place2token(&self) -> &Vec<u64> {
+                &self.place2token
+            }
+
+            pub fn from_vec(place2token: Vec<u64>) -> Self {
+                Marking { place2token }
+            }
+
+            pub fn increase(&mut self, place: usize, amount: u64) -> Result<()> {
+                if self.place2token[place] == u64::MAX - amount {
+                    return Err(anyhow!(
+                        "tried to put too many places in a marking for place {}",
+                        place
+                    ));
+                }
+
+                self.place2token[place] += amount;
+                Ok(())
+            }
+
+            pub fn decrease(&mut self, place: usize, amount: u64) -> Result<()> {
+                if self.place2token[place] < amount {
+                    return Err(anyhow!(
+                        "tried to obtain a negative number of places in a marking for place {}",
+                        place
+                    ));
+                }
+                self.place2token[place] -= amount;
+                Ok(())
+            }
+
+            pub fn add_place(&mut self) {
+                self.place2token.push(0);
+            }
+
+            /**
+             * Returns whether all places are at least equal, and at least one has a larger number of tokens.
+             */
+            pub fn is_larger_than(&self, other: &Self) -> bool {
+                let mut at_least_one_larger = false;
+                for (me, you) in self.place2token.iter().zip(other.place2token.iter()) {
+                    match me.partial_cmp(you) {
+                        Some(Ordering::Equal) => {}
+                        Some(Ordering::Greater) => {
+                            return false;
+                        }
+                        Some(Ordering::Less) => at_least_one_larger = true,
+                        None => return false,
+                    }
+                }
+
+                at_least_one_larger
+            }
+
+            /**
+             * Returns whether all places are at least equal.
+             */
+            pub fn is_larger_than_or_equal_to(&self, other: &Self) -> bool {
+                for (me, you) in self.place2token.iter().zip(other.place2token.iter()) {
+                    match me.partial_cmp(you) {
+                        Some(Ordering::Equal) => {}
+                        Some(Ordering::Greater) => {
+                            return false;
+                        }
+                        Some(Ordering::Less) => {}
+                        None => return false,
+                    }
+                }
+                true
+            }
+        }
+
+        impl From<Vec<u64>> for Marking {
+            fn from(value: Vec<u64>) -> Self {
+                Self { place2token: value }
+            }
+        }
+
+        impl Display for Marking {
+            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{{")?;
+                let mut first = true;
+                for (place, multiplicity) in self.place2token.iter().enumerate() {
+                    if *multiplicity > 0 {
+                        if !first {
+                            write!(f, ", ")?;
+                        }
+                        first = false;
+                        write!(f, "{}:{}", place, multiplicity)?;
+                    }
+                }
+                write!(f, "}}")
+            }
+        }
+
+        impl Debug for Marking {
+            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{{")?;
+                let mut first = true;
+                for (place, multiplicity) in self.place2token.iter().enumerate() {
+                    if *multiplicity > 0 {
+                        if !first {
+                            write!(f, ", ")?;
+                        }
+                        first = false;
+                        write!(f, "{}:{}", place, multiplicity)?;
+                    }
+                }
+                write!(f, "}}")
+            }
+        }
+
+        impl MulAssign<u64> for Marking {
+            fn mul_assign(&mut self, rhs: u64) {
+                self.place2token.iter_mut().for_each(|x| *x *= rhs);
+            }
+        }
+    }
+
+    impl LabelledPetriNet {
+        pub fn get_initial_lpn_marking(&self) -> Option<LPNMarking> {
+            let mut result = LPNMarking {
+                marking: self.initial_marking.as_ref()?.clone(),
+                enabled_transitions: bitvec![0; self.get_number_of_transitions()],
+                number_of_enabled_transitions: 0,
+            };
+            self.compute_enabled_transitions(&mut result);
+
+            Some(result)
+        }
+
+        pub fn get_enabled_transitions(&self, marking: &LPNMarking) -> Vec<TransitionIndex> {
+            let mut result = Vec::new();
+            result.reserve_exact(marking.number_of_enabled_transitions);
+            for index in marking.enabled_transitions.iter_ones() {
+                result.push(index);
+            }
+            result
+        }
+
+        fn compute_enabled_transition(
+            &self,
+            marking: &mut LPNMarking,
+            transition: TransitionIndex,
+        ) -> bool {
+            for (in_place_pos, in_place) in
+                self.transition2input_places[transition].iter().enumerate()
+            {
+                if marking.marking.place2token[*in_place]
+                    < self.transition2input_places_cardinality[transition][in_place_pos]
+                {
+                    if marking.enabled_transitions[transition] {
+                        marking.enabled_transitions.set(transition, false);
+                        marking.number_of_enabled_transitions -= 1;
+                    }
+                    return false;
+                }
+            }
+
+            if !marking.enabled_transitions[transition] {
+                marking.enabled_transitions.set(transition, true);
+                marking.number_of_enabled_transitions += 1;
+            }
+
+            true
+        }
+
+        pub fn execute_transition(
+            &self,
+            marking: &mut LPNMarking,
+            transition: TransitionIndex,
+        ) -> Result<()> {
+            for (place_pos, place) in self.transition2input_places[transition].iter().enumerate() {
+                let arc_weight = self.transition2input_places_cardinality[transition][place_pos];
+                marking
+                    .marking
+                    .decrease(*place, arc_weight)
+                    .with_context(|| format!("transition {} is not enabled", transition))?;
+
+                //update the enabled transitions; some transitions might be disabled by this execution
+                for transition_t in &self.place2output_transitions[*place] {
+                    self.compute_enabled_transition(marking, *transition_t);
+                }
+            }
+
+            for (place_pos, place) in self.transition2output_places[transition].iter().enumerate() {
+                let arc_weight = self.transition2output_places_cardinality[transition][place_pos];
+                marking
+                    .marking
+                    .increase(*place, arc_weight)
+                    .with_context(|| format!("when firing transition {}", transition))?;
+
+                //update the enabled transitions; some transitions might be enabled by this execution
+                for transition_t in &self.place2output_transitions[*place] {
+                    self.compute_enabled_transition(marking, *transition_t);
+                }
+            }
+
+            Ok(())
+        }
+
+        fn compute_enabled_transitions(&self, marking: &mut LPNMarking) {
+            marking.number_of_enabled_transitions = 0;
+            marking.enabled_transitions.fill(false);
+            for transition in 0..self.get_number_of_transitions() {
+                self.compute_enabled_transition(marking, transition);
+            }
+        }
     }
 }
 
