@@ -478,6 +478,44 @@ impl<'a> IntoParallelIterator for &'a FiniteStochasticLanguage {
     }
 }
 
+pub mod semantics {
+    use crate::{
+        FiniteStochasticLanguage, LangState, NumberOfTraces, TransitionIndex,
+        ebi_objects::finite_language::semantics::semantics_for_lang,
+    };
+    use ebi_activity_key::Activity;
+
+    semantics_for_lang!(FiniteStochasticLanguage);
+
+    pub fn get_transition_activity(
+        lang: &FiniteStochasticLanguage,
+        state: &LangState,
+    ) -> Option<Activity> {
+        lang.traces
+            .get_index(state.trace?)?
+            .0
+            .get(state.next_event_to_execute)
+            .copied()
+    }
+
+    pub fn get_enabled_transitions(
+        lang: &FiniteStochasticLanguage,
+        state: &LangState,
+    ) -> Vec<TransitionIndex> {
+        if let Some(trace) = state.trace {
+            // once a trace is selected, every transition is an event
+            if state.next_event_to_execute < lang.traces.get_index(trace).unwrap().0.len() {
+                vec![0]
+            } else {
+                vec![]
+            }
+        } else {
+            // first step: select a trace
+            (0..lang.number_of_traces()).collect()
+        }
+    }
+}
+
 #[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for FiniteStochasticLanguage {
     fn test_activity_key(&self) {

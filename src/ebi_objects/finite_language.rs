@@ -290,14 +290,14 @@ impl<'a> IntoParallelIterator for &'a FiniteLanguage {
 }
 
 pub mod semantics {
-    use crate::FiniteLanguage;
+    use crate::{FiniteLanguage, NumberOfTraces, TransitionIndex};
     use std::fmt::{Display, Formatter};
 
     #[derive(Clone, Eq, PartialEq, Hash, Debug)]
     pub struct LangState {
         /// The number of the trace if it has been selected.
-        trace: Option<usize>,
-        next_event_to_execute: usize,
+        pub(crate) trace: Option<usize>,
+        pub(crate) next_event_to_execute: usize,
     }
 
     impl Display for LangState {
@@ -314,7 +314,7 @@ pub mod semantics {
         ($t:ty) => {
             pub fn get_initial_state(lang: &$t) -> Option<$crate::LangState> {
                 if !$crate::NumberOfTraces::number_of_traces(lang) == 0 {
-                    Some(LangState {
+                    Some($crate::LangState {
                         trace: None,
                         next_event_to_execute: 0,
                     })
@@ -349,36 +349,35 @@ pub mod semantics {
                 //only the trace selection is silent
                 state.trace.is_none()
             }
-
-            pub fn get_transition_activity(
-                lang: &$t,
-                state: &$crate::LangState,
-            ) -> Option<$crate::Activity> {
-                lang.traces
-                    .get_index(state.trace?)?
-                    .get(state.next_event_to_execute)
-                    .copied()
-            }
-
-            pub fn get_enabled_transitions(
-                lang: &$t,
-                state: &$crate::LangState,
-            ) -> Vec<$crate::TransitionIndex> {
-                if let Some(trace) = state.trace {
-                    // once a trace is selected, every transition is an event
-                    if state.next_event_to_execute < lang.traces.get_index(trace).unwrap().len() {
-                        vec![0]
-                    } else {
-                        vec![]
-                    }
-                } else {
-                    // first step: select a trace
-                    (0..$crate::NumberOfTraces::number_of_traces(lang)).collect()
-                }
-            }
         };
     }
+    use ebi_activity_key::Activity;
+    pub(crate) use semantics_for_lang;
     semantics_for_lang!(FiniteLanguage);
+
+    pub fn get_transition_activity(lang: &FiniteLanguage, state: &LangState) -> Option<Activity> {
+        lang.traces
+            .get_index(state.trace?)?
+            .get(state.next_event_to_execute)
+            .copied()
+    }
+
+    pub fn get_enabled_transitions(
+        lang: &FiniteLanguage,
+        state: &LangState,
+    ) -> Vec<TransitionIndex> {
+        if let Some(trace) = state.trace {
+            // once a trace is selected, every transition is an event
+            if state.next_event_to_execute < lang.traces.get_index(trace).unwrap().len() {
+                vec![0]
+            } else {
+                vec![]
+            }
+        } else {
+            // first step: select a trace
+            (0..lang.number_of_traces()).collect()
+        }
+    }
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]
