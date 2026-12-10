@@ -908,9 +908,9 @@ pub mod semantics {
 
         #[derive(Clone)]
         pub struct LPNMarking {
-            pub(crate) marking: Marking,
-            pub(crate) enabled_transitions: BitVec,
-            pub(crate) number_of_enabled_transitions: usize,
+            pub marking: Marking,
+            pub enabled_transitions: BitVec,
+            pub number_of_enabled_transitions: usize,
         }
 
         impl LPNMarking {
@@ -927,6 +927,10 @@ pub mod semantics {
 
             pub fn is_final(&self) -> bool {
                 self.number_of_enabled_transitions == 0
+            }
+
+            pub fn enabled_transitions(&self) -> &BitVec {
+                &self.enabled_transitions
             }
         }
 
