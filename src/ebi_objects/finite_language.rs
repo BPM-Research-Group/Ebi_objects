@@ -300,6 +300,12 @@ pub mod semantics {
         pub(crate) next_event_to_execute: usize,
     }
 
+    impl LangState {
+        pub fn has_trace_been_selected(&self) -> bool {
+            self.trace.is_some()
+        }
+    }
+
     impl Display for LangState {
         fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
             write!(
