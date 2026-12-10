@@ -894,9 +894,7 @@ impl Graphable for LabelledPetriNet {
 }
 
 pub mod semantics {
-    use crate::{LPNMarking, LabelledPetriNet, TransitionIndex, anyhow::Result};
-    use anyhow::Context;
-    use bitvec::bitvec;
+    use crate::LabelledPetriNet;
 
     pub(crate) mod marking {
         use bitvec::vec::BitVec;
@@ -1096,96 +1094,103 @@ pub mod semantics {
         }
     }
 
-    impl LabelledPetriNet {
-        pub fn get_initial_lpn_marking(&self) -> Option<LPNMarking> {
-            let mut result = LPNMarking {
-                marking: self.initial_marking.as_ref()?.clone(),
-                enabled_transitions: bitvec![0; self.get_number_of_transitions()],
-                number_of_enabled_transitions: 0,
-            };
-            self.compute_enabled_transitions(&mut result);
+    macro_rules! semantics_for_lpn {
+        ($t:ty) => {
+            impl $t {
+                pub fn get_initial_lpn_marking(&self) -> Option<$crate::LPNMarking> {
+                    let mut result = $crate::LPNMarking {
+                        marking: self.initial_marking.as_ref()?.clone(),
+                        enabled_transitions: bitvec::bitvec![0; self.get_number_of_transitions()],
+                        number_of_enabled_transitions: 0,
+                    };
+                    self.compute_enabled_transitions(&mut result);
 
-            Some(result)
-        }
+                    Some(result)
+                }
 
-        pub fn get_enabled_transitions(&self, marking: &LPNMarking) -> Vec<TransitionIndex> {
-            let mut result = Vec::new();
-            result.reserve_exact(marking.number_of_enabled_transitions);
-            for index in marking.enabled_transitions.iter_ones() {
-                result.push(index);
-            }
-            result
-        }
-
-        fn compute_enabled_transition(
-            &self,
-            marking: &mut LPNMarking,
-            transition: TransitionIndex,
-        ) -> bool {
-            for (in_place_pos, in_place) in
-                self.transition2input_places[transition].iter().enumerate()
-            {
-                if marking.marking.place2token[*in_place]
-                    < self.transition2input_places_cardinality[transition][in_place_pos]
-                {
-                    if marking.enabled_transitions[transition] {
-                        marking.enabled_transitions.set(transition, false);
-                        marking.number_of_enabled_transitions -= 1;
+                pub fn get_enabled_transitions(&self, marking: &$crate::LPNMarking) -> Vec<$crate::TransitionIndex> {
+                    let mut result = Vec::new();
+                    result.reserve_exact(marking.number_of_enabled_transitions);
+                    for index in marking.enabled_transitions.iter_ones() {
+                        result.push(index);
                     }
-                    return false;
+                    result
+                }
+
+                fn compute_enabled_transition(
+                    &self,
+                    marking: &mut $crate::LPNMarking,
+                    transition: $crate::TransitionIndex,
+                ) -> bool {
+                    for (in_place_pos, in_place) in
+                        self.transition2input_places[transition].iter().enumerate()
+                    {
+                        if marking.marking.place2token[*in_place]
+                            < self.transition2input_places_cardinality[transition][in_place_pos]
+                        {
+                            if marking.enabled_transitions[transition] {
+                                marking.enabled_transitions.set(transition, false);
+                                marking.number_of_enabled_transitions -= 1;
+                            }
+                            return false;
+                        }
+                    }
+
+                    if !marking.enabled_transitions[transition] {
+                        marking.enabled_transitions.set(transition, true);
+                        marking.number_of_enabled_transitions += 1;
+                    }
+
+                    true
+                }
+
+                pub fn execute_transition(
+                    &self,
+                    marking: &mut $crate::LPNMarking,
+                    transition: $crate::TransitionIndex,
+                ) -> $crate::anyhow::Result<()> {
+                    for (place_pos, place) in self.transition2input_places[transition].iter().enumerate() {
+                        let arc_weight = self.transition2input_places_cardinality[transition][place_pos];
+                        $crate::anyhow::Context::with_context(marking
+                            .marking
+                            .decrease(*place, arc_weight)
+                            , || format!("transition {} is not enabled", transition))?;
+
+                        //update the enabled transitions; some transitions might be disabled by this execution
+                        for transition_t in &self.place2output_transitions[*place] {
+                            self.compute_enabled_transition(marking, *transition_t);
+                        }
+                    }
+
+                    for (place_pos, place) in self.transition2output_places[transition].iter().enumerate() {
+                        let arc_weight = self.transition2output_places_cardinality[transition][place_pos];
+                        $crate::anyhow::Context::with_context(marking
+                            .marking
+                            .increase(*place, arc_weight)
+                            , || format!("when firing transition {}", transition))?;
+
+                        //update the enabled transitions; some transitions might be enabled by this execution
+                        for transition_t in &self.place2output_transitions[*place] {
+                            self.compute_enabled_transition(marking, *transition_t);
+                        }
+                    }
+
+                    Ok(())
+                }
+
+                fn compute_enabled_transitions(&self, marking: &mut $crate::LPNMarking) {
+                    marking.number_of_enabled_transitions = 0;
+                    marking.enabled_transitions.fill(false);
+                    for transition in 0..self.get_number_of_transitions() {
+                        self.compute_enabled_transition(marking, transition);
+                    }
                 }
             }
-
-            if !marking.enabled_transitions[transition] {
-                marking.enabled_transitions.set(transition, true);
-                marking.number_of_enabled_transitions += 1;
-            }
-
-            true
-        }
-
-        pub fn execute_transition(
-            &self,
-            marking: &mut LPNMarking,
-            transition: TransitionIndex,
-        ) -> Result<()> {
-            for (place_pos, place) in self.transition2input_places[transition].iter().enumerate() {
-                let arc_weight = self.transition2input_places_cardinality[transition][place_pos];
-                marking
-                    .marking
-                    .decrease(*place, arc_weight)
-                    .with_context(|| format!("transition {} is not enabled", transition))?;
-
-                //update the enabled transitions; some transitions might be disabled by this execution
-                for transition_t in &self.place2output_transitions[*place] {
-                    self.compute_enabled_transition(marking, *transition_t);
-                }
-            }
-
-            for (place_pos, place) in self.transition2output_places[transition].iter().enumerate() {
-                let arc_weight = self.transition2output_places_cardinality[transition][place_pos];
-                marking
-                    .marking
-                    .increase(*place, arc_weight)
-                    .with_context(|| format!("when firing transition {}", transition))?;
-
-                //update the enabled transitions; some transitions might be enabled by this execution
-                for transition_t in &self.place2output_transitions[*place] {
-                    self.compute_enabled_transition(marking, *transition_t);
-                }
-            }
-
-            Ok(())
-        }
-
-        fn compute_enabled_transitions(&self, marking: &mut LPNMarking) {
-            marking.number_of_enabled_transitions = 0;
-            marking.enabled_transitions.fill(false);
-            for transition in 0..self.get_number_of_transitions() {
-                self.compute_enabled_transition(marking, transition);
-            }
-        }
+        };
     }
+    pub(crate) use semantics_for_lpn;
+
+    semantics_for_lpn!(LabelledPetriNet);
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]

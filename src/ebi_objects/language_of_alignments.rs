@@ -10,8 +10,8 @@ use crate::{
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
 use ebi_derive::ActivityKey;
-use strum_macros::EnumIs;
 use std::fmt::Display;
+use strum_macros::EnumIs;
 
 pub const HEADER: &str = "language of alignments";
 

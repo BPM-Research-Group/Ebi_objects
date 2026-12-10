@@ -1,6 +1,10 @@
 use super::labelled_petri_net::LabelledPetriNet;
 use crate::{
-    Activity, ActivityKey, ActivityKeyTranslator, EbiObject, Exportable, Graphable, HasActivityKey, Importable, Infoable, TranslateActivityKey, ebi_objects::labelled_petri_net::{TransitionIndex, semantics::marking::Marking}, line_reader::LineReader, traits::{
+    Activity, ActivityKey, ActivityKeyTranslator, EbiObject, Exportable, Graphable, HasActivityKey,
+    Importable, Infoable, TranslateActivityKey,
+    ebi_objects::labelled_petri_net::{TransitionIndex, semantics::marking::Marking},
+    line_reader::LineReader,
+    traits::{
         graphable,
         importable::{ImporterParameter, ImporterParameterValues, from_string},
     },
@@ -626,6 +630,12 @@ impl Graphable for StochasticLabelledPetriNet {
 
         Ok(graph)
     }
+}
+
+mod semantics {
+    use crate::{StochasticLabelledPetriNet, ebi_objects::labelled_petri_net::semantics::semantics_for_lpn};
+
+    semantics_for_lpn!(StochasticLabelledPetriNet);
 }
 
 #[cfg(any(test, doctest, feature = "testactivities"))]
