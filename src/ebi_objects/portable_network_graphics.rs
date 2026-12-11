@@ -5,7 +5,7 @@ use crate::{
 #[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
-use resvg::usvg::{self};
+use resvg::usvg::{self, FontdbResolver, Resolvers};
 use std::fmt::Display;
 
 #[derive(Clone)]
@@ -102,9 +102,13 @@ where
 impl ToPNG for ScalableVectorGraphics {
     fn to_png(&self) -> Result<PortableNetworkGraphics> {
         let tree = {
-            let mut opt = usvg::Options::default();
-            opt.fontdb_mut().load_system_fonts();
-            usvg::Tree::from_str(&self.0, &opt)?
+            let opt = usvg::Options::default();
+            let font_resolver = FontdbResolver::system();
+            let resolvers = Resolvers {
+                font: &font_resolver,
+                ..usvg::Resolvers::default()
+            };
+            usvg::Tree::from_str(&self.0, &opt, &resolvers)?
         };
 
         let size = tree.size().to_int_size();
@@ -120,5 +124,23 @@ impl ToPNG for ScalableVectorGraphics {
 impl TestActivityKey for PortableNetworkGraphics {
     fn test_activity_key(&self) {
         //no activities are stored
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use crate::{
+        StochasticNondeterministicFiniteAutomaton, ebi_objects::portable_network_graphics::ToPNG,
+    };
+    use std::fs::{self};
+
+    #[test]
+    fn png() {
+        let fin = fs::read_to_string("testfiles/aa-ab-ba.snfa").unwrap();
+        let snfa = fin
+            .parse::<StochasticNondeterministicFiniteAutomaton>()
+            .unwrap();
+
+        snfa.to_png().unwrap();
     }
 }

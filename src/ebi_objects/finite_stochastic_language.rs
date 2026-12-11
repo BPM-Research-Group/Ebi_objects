@@ -533,9 +533,9 @@ pub mod stochastic_semantics {
     use ebi_bpmn::ebi_arithmetic::{Fraction, One, Zero};
     use std::sync::LazyLock;
 
-    static ONE: LazyLock<Fraction> = LazyLock::new(|| Fraction::one());
+    static ONE: LazyLock<Fraction> = LazyLock::new(Fraction::one);
 
-    pub fn get_transition_weight<'a> (
+    pub fn get_transition_weight<'a>(
         slang: &'a FiniteStochasticLanguage,
         state: &LangState,
         transition: TransitionIndex,

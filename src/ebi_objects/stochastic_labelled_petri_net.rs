@@ -676,6 +676,38 @@ mod semantics {
     }
 }
 
+pub mod stochastic_semantics {
+    use ebi_bpmn::ebi_arithmetic::{Fraction, Zero};
+
+    use crate::{
+        LPNMarking, StochasticLabelledPetriNet,
+        anyhow::{Result, anyhow},
+    };
+
+    pub fn get_transition_weight(
+        slpn: &StochasticLabelledPetriNet,
+        transition: usize,
+    ) -> Result<&Fraction> {
+        slpn.weights
+            .get(transition)
+            .ok_or_else(|| anyhow!("Transition {} does not exist.", transition))
+    }
+
+    pub fn get_total_weight_of_enabled_transitions(
+        slpn: &StochasticLabelledPetriNet,
+        state: &LPNMarking,
+    ) -> Result<Fraction> {
+        let mut sum = Fraction::zero();
+        for index in state.enabled_transitions().iter_ones() {
+            sum += &slpn.weights[index];
+        }
+        if sum.is_zero() {
+            return Err(anyhow!("total enabled weight is 0"));
+        }
+        Ok(sum)
+    }
+}
+
 #[cfg(any(test, doctest, feature = "testactivities"))]
 impl TestActivityKey for StochasticLabelledPetriNet {
     fn test_activity_key(&self) {
