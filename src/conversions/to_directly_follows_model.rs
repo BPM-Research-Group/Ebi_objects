@@ -5,7 +5,7 @@ use crate::{
         stochastic_directly_follows_model::StochasticDirectlyFollowsModel,
     },
 };
-use ebi_bpmn::ebi_arithmetic::ebi_number::Signed;
+use ebi_bpmn::ebi_arithmetic::Signed;
 
 impl From<DirectlyFollowsGraph> for DirectlyFollowsModel {
     fn from(value: DirectlyFollowsGraph) -> Self {

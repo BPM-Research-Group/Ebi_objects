@@ -20,7 +20,7 @@ use crate::{
     },
 };
 use ebi_activity_key::HasActivityKey;
-use ebi_bpmn::ebi_arithmetic::ebi_number::{Signed, Zero};
+use ebi_bpmn::ebi_arithmetic::{Signed, Zero};
 use fnv::FnvBuildHasher;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 

@@ -667,11 +667,7 @@ mod semantics {
                 marking.number_of_enabled_transitions += 1;
             }
 
-            if !self.weights[transition].is_positive() {
-                return false;
-            }
-
-            true
+            self.weights[transition].is_positive()
         }
     }
 }
