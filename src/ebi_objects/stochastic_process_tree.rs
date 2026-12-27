@@ -489,7 +489,9 @@ mod graphable {
 
 mod edit {
     use crate::{StochasticProcessTree, TreeNode};
-    use ebi_bpmn::ebi_arithmetic::Fraction;
+    use anyhow::{Result, anyhow};
+    use core::slice::IterMut;
+    use ebi_bpmn::ebi_arithmetic::{Fraction, Signed};
     use itertools::Itertools;
 
     impl StochasticProcessTree {
@@ -510,6 +512,49 @@ mod edit {
                 }
             }
             (nodes, weights)
+        }
+
+        /// Executes the given closure to change the weights.
+        ///
+        /// The closure takes a mutable iterator over the transition weights, and a mutable reference to the termination weight.
+        ///
+        /// Will return an error if any weight is set to zero.
+        /// If an error is returned, the tree is not updated.
+        /// 
+        /// If the caller can guarantee that every weight remains positive, [Self::weights_mut_unchecked()] is a more efficient option.
+        pub fn weights_mut(
+            &mut self,
+            closure: impl FnOnce(IterMut<'_, Fraction>, &mut Fraction) -> Result<()>,
+        ) -> Result<()> {
+            let mut termination_weight = self.termination_weight.clone();
+            let mut transition_2_weight = self.transition_2_weight.clone();
+            (closure)(
+                self.transition_2_weight.iter_mut(),
+                &mut self.termination_weight,
+            )?;
+
+            if self.termination_weight.is_not_positive() {
+                //revert
+                std::mem::swap(&mut self.termination_weight, &mut termination_weight);
+                std::mem::swap(&mut self.transition_2_weight, &mut transition_2_weight);
+                return Err(anyhow!(
+                    "The termination weight was set to a non-positive value."
+                ));
+            }
+
+            Ok(())
+        }
+
+        /// Returns a tuple of a mutable iterable of transition weights, and the termination weight.
+        ///
+        /// It is the responsibility of the caller to ensure that no weight is set to zero.
+        /// 
+        /// See also: [Self::weights_mut()].
+        pub fn weights_mut_unchecked(&mut self) -> (IterMut<'_, Fraction>, &mut Fraction) {
+            (
+                self.transition_2_weight.iter_mut(),
+                &mut self.termination_weight,
+            )
         }
     }
 }
