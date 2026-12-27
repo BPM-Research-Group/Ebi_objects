@@ -1022,12 +1022,44 @@ pub(crate) mod graph {
                     let mut graph = layout::topo::layout::VisualGraph::new(
                         layout::core::base::Orientation::LeftToRight,
                     );
-                    let source = $crate::ebi_objects::process_tree::graph::Gateway::Xor(
-                        $crate::traits::graphable::create_place(&mut graph, ""),
-                    );
-                    let sink = $crate::ebi_objects::process_tree::graph::Gateway::Xor(
-                        $crate::traits::graphable::create_place(&mut graph, ""),
-                    );
+                    let source = $crate::ebi_objects::process_tree::graph::Gateway::Xor({
+                        let shape = layout::std_shapes::shapes::ShapeKind::Circle(String::new());
+                        let mut look = layout::core::style::StyleAttr::simple();
+                        look.fill_color = Some(layout::core::color::Color::fast("lightgreen"));
+                        let orientation = layout::core::base::Orientation::LeftToRight;
+                        let size = layout::std_shapes::render::get_shape_size(
+                            orientation,
+                            &shape,
+                            look.font_size / 10,
+                            true,
+                        );
+                        let node = layout::std_shapes::shapes::Element::create(
+                            shape,
+                            look,
+                            orientation,
+                            size,
+                        );
+                        graph.add_node(node)
+                    });
+                    let sink = $crate::ebi_objects::process_tree::graph::Gateway::Xor({
+                        let shape = layout::std_shapes::shapes::ShapeKind::Circle(String::new());
+                        let mut look = layout::core::style::StyleAttr::simple();
+                        look.fill_color = Some(layout::core::color::Color::fast("red"));
+                        let orientation = layout::core::base::Orientation::LeftToRight;
+                        let size = layout::std_shapes::render::get_shape_size(
+                            orientation,
+                            &shape,
+                            look.font_size / 10,
+                            true,
+                        );
+                        let node = layout::std_shapes::shapes::Element::create(
+                            shape,
+                            look,
+                            orientation,
+                            size,
+                        );
+                        graph.add_node(node)
+                    });
                     if !self.tree.is_empty() {
                         $t::node_to_dot(&self, &mut graph, 0, &source, &sink);
                     }
@@ -2036,6 +2068,7 @@ mod tests {
         HasActivityKey, ProcessTree, ProcessTreeMarkupLanguage, StochasticProcessTree,
         TreeOperator, activity, con,
         ebi_objects::{
+            portable_network_graphics::ToPNG,
             process_tree::{
                 TreeNode,
                 semantics::{
@@ -2789,5 +2822,14 @@ mod tests {
 
         model2.test_activity_key();
         model1.test_activity_key();
+    }
+
+    #[test]
+    fn graphable() {
+        let fin = fs::read_to_string("testfiles/tree.ptree").unwrap();
+        let tree = fin.parse::<ProcessTree>().unwrap();
+
+        let _png = tree.to_png().unwrap();
+        // fs::write("out.png", png.0).unwrap();
     }
 }
