@@ -6,5 +6,6 @@
 		[["b", "a"], "3/5"]
 	],
 	"end_activities": ["a", "b"],
-	"start_activities": ["a", "b"]
+	"start_activities": ["a", "b"],
+	"empty_traces_weight": "0"
 }
