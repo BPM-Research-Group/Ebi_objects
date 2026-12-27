@@ -479,7 +479,7 @@ mod graphable {
             let transition = graphable::create_transition(
                 graph,
                 self.activity_key.activity_to_label(&activity),
-                "",
+                &format!("{}", weight),
             );
             graphable::create_edge(graph, entry.handle(), &transition, &format!("{}", weight));
             graphable::create_edge(graph, &transition, exit.handle(), &format!("{}", weight));
