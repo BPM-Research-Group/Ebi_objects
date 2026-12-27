@@ -632,6 +632,53 @@ impl Graphable for StochasticLabelledPetriNet {
     }
 }
 
+mod edit {
+    use crate::StochasticLabelledPetriNet;
+    use anyhow::{Result, anyhow};
+    use ebi_bpmn::ebi_arithmetic::{Fraction, Signed};
+    use std::slice::IterMut;
+
+    impl StochasticLabelledPetriNet {
+        /// Applies the closure to the vec of weights of transitions.
+        ///
+        /// Will return an error if any weight is set to zero.
+        /// If an error is returned, the tree is not updated.
+        ///
+        /// If the caller can guarantee that every weight remains positive, [Self::weights_mut_unchecked()] is a more efficient option.
+        pub fn weights_mut(
+            &mut self,
+            closure: impl FnOnce(IterMut<'_, Fraction>) -> Result<()>,
+        ) -> Result<()> {
+            let weights = self.weights.clone();
+            match (closure)(self.weights.iter_mut()) {
+                Ok(_) => {}
+                Err(err) => {
+                    let _ = std::mem::replace(&mut self.weights, weights);
+                    return Err(err);
+                }
+            };
+
+            if self.weights.iter().any(|w| w.is_not_positive()) {
+                let _ = std::mem::replace(&mut self.weights, weights);
+                return Err(anyhow!(
+                    "A transition's weight was set to a non-positive value."
+                ));
+            }
+
+            Ok(())
+        }
+
+        /// Returns an iterable reference to the weights of transitions.
+        ///
+        /// It is the responsibility of the caller to ensure that all weights remain positive.
+        ///
+        /// See also: [Self::weights_mut()].
+        pub fn weights_mut_unchecked(&mut self) -> IterMut<'_, Fraction> {
+            self.weights.iter_mut()
+        }
+    }
+}
+
 mod semantics {
     use crate::{
         LPNMarking, StochasticLabelledPetriNet, TransitionIndex,
