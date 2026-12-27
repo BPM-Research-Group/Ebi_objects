@@ -1047,6 +1047,86 @@ impl TestActivityKey for DirectlyFollowsGraph {
     }
 }
 
+mod edit {
+    use crate::{AutomatonState, DirectlyFollowsGraph};
+    use anyhow::{Result, anyhow};
+    use ebi_bpmn::ebi_arithmetic::{Fraction, Signed};
+
+    impl DirectlyFollowsGraph {
+        /// Applies the closure to mutable references of (edge weights, start state weights, end state weights, empty traces weight).
+        ///
+        /// Will return an error if any weight is set to zero.
+        /// If an error is returned, the tree is not updated.
+        /// Please note that the order of start and end state weights is not guaranteed.
+        ///
+        /// If the caller can guarantee that every weight remains positive, [Self::weights_mut_unchecked()] is a more efficient option.
+        pub fn weights_mut(
+            &mut self,
+            closure: impl FnOnce(
+                std::slice::IterMut<'_, Fraction>,
+                intmap::ValuesMut<AutomatonState, Fraction>,
+                intmap::ValuesMut<AutomatonState, Fraction>,
+                &mut Fraction,
+            ) -> Result<()>,
+        ) -> Result<()> {
+            let weights = self.weights.clone();
+            let start_states = self.start_states.clone();
+            let end_states = self.end_states.clone();
+            let empty_traces_weight = self.empty_traces_weight.clone();
+
+            match (closure)(
+                self.weights.iter_mut(),
+                self.start_states.values_mut(),
+                self.end_states.values_mut(),
+                &mut self.empty_traces_weight,
+            ) {
+                Ok(_) => {}
+                Err(err) => {
+                    let _ = std::mem::replace(&mut self.weights, weights);
+                    let _ = std::mem::replace(&mut self.start_states, start_states);
+                    let _ = std::mem::replace(&mut self.end_states, end_states);
+                    let _ = std::mem::replace(&mut self.empty_traces_weight, empty_traces_weight);
+                    return Err(err);
+                }
+            };
+
+            if self.weights.iter().any(|w| w.is_not_positive()) {
+                let _ = std::mem::replace(&mut self.weights, weights);
+                let _ = std::mem::replace(&mut self.start_states, start_states);
+                let _ = std::mem::replace(&mut self.end_states, end_states);
+                let _ = std::mem::replace(&mut self.empty_traces_weight, empty_traces_weight);
+                return Err(anyhow!(
+                    "A transition's weight was set to a non-positive value."
+                ));
+            }
+
+            Ok(())
+        }
+
+        /// Returns mutable references of (edge weights, start state weights, end state weights, empty traces weight).
+        ///
+        /// It is the responsibility of the caller to ensure that all weights remain positive.
+        /// Please note that the order of start and end state weights is not guaranteed.
+        ///
+        /// See also: [Self::weights_mut()].
+        pub fn weights_mut_unchecked(
+            &mut self,
+        ) -> (
+            std::slice::IterMut<'_, Fraction>,
+            intmap::ValuesMut<'_, AutomatonState, Fraction>,
+            intmap::ValuesMut<'_, AutomatonState, Fraction>,
+            &mut Fraction,
+        ) {
+            (
+                self.weights.iter_mut(),
+                self.start_states.values_mut(),
+                self.end_states.values_mut(),
+                &mut self.empty_traces_weight,
+            )
+        }
+    }
+}
+
 #[cfg(test)]
 mod test {
     use crate::{DirectlyFollowsGraph, EventLogEventAttributes};
