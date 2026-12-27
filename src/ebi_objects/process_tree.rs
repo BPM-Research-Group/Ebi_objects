@@ -1011,8 +1011,14 @@ pub(crate) mod edit {
 }
 
 pub(crate) mod graph {
-    use crate::{ProcessTree, TreeNode, TreeOperator, traits::graphable};
-    use layout::adt::dag::NodeHandle;
+    use crate::{ProcessTree, traits::graphable};
+    use ebi_activity_key::Activity;
+    use layout::{
+        adt::dag::NodeHandle,
+        core::{base::Orientation, color::Color, style::StyleAttr},
+        std_shapes::{render::get_shape_size, shapes::ShapeKind},
+        topo::layout::VisualGraph,
+    };
     use strum_macros::EnumIs;
 
     macro_rules! tree_graphable {
@@ -1041,29 +1047,147 @@ pub(crate) mod graph {
                         );
                         graph.add_node(node)
                     });
-                    let sink = $crate::ebi_objects::process_tree::graph::Gateway::Xor({
-                        let shape = layout::std_shapes::shapes::ShapeKind::Circle(String::new());
-                        let mut look = layout::core::style::StyleAttr::simple();
-                        look.fill_color = Some(layout::core::color::Color::fast("red"));
-                        let orientation = layout::core::base::Orientation::LeftToRight;
-                        let size = layout::std_shapes::render::get_shape_size(
-                            orientation,
-                            &shape,
-                            look.font_size / 10,
-                            true,
-                        );
-                        let node = layout::std_shapes::shapes::Element::create(
-                            shape,
-                            look,
-                            orientation,
-                            size,
-                        );
-                        graph.add_node(node)
-                    });
+                    let sink = $crate::ebi_objects::process_tree::graph::Gateway::Xor(
+                        self.sink_to_dot(&mut graph),
+                    );
                     if !self.tree.is_empty() {
                         $t::node_to_dot(&self, &mut graph, 0, &source, &sink);
                     }
                     Ok(graph)
+                }
+            }
+
+            impl $t {
+                fn node_to_dot(
+                    &self,
+                    graph: &mut layout::topo::layout::VisualGraph,
+                    node: usize,
+                    entry: &$crate::ebi_objects::process_tree::graph::Gateway,
+                    exit: &$crate::ebi_objects::process_tree::graph::Gateway,
+                ) -> usize {
+                    match self.tree[node] {
+                        $crate::TreeNode::Tau => {
+                            self.tau_to_dot(graph, node, entry, exit);
+                            node + 1
+                        }
+                        $crate::TreeNode::Activity(activity) => {
+                            self.activity_to_dot(graph, node, activity, entry, exit);
+                            node + 1
+                        }
+                        $crate::TreeNode::Operator(
+                            $crate::TreeOperator::Xor,
+                            number_of_children,
+                        ) => {
+                            let mut child = node + 1;
+                            let child_entry = if !entry.is_xor() {
+                                let x = Gateway::Xor(graphable::create_dot(graph));
+                                graphable::create_edge(graph, entry.handle(), x.handle(), "");
+                                x
+                            } else {
+                                *entry
+                            };
+                            let child_exit = if !exit.is_xor() {
+                                let x = Gateway::Xor(graphable::create_dot(graph));
+                                graphable::create_edge(graph, x.handle(), exit.handle(), "");
+                                x
+                            } else {
+                                *exit
+                            };
+                            for _ in 0..number_of_children {
+                                child = self.node_to_dot(graph, child, &child_entry, &child_exit);
+                            }
+                            child
+                        }
+                        $crate::TreeNode::Operator(
+                            $crate::TreeOperator::Sequence,
+                            number_of_children,
+                        ) => {
+                            let intermediate_nodes = (0..(number_of_children - 1))
+                                .map(|_| Gateway::Xor(graphable::create_dot(graph)))
+                                .collect::<Vec<_>>();
+
+                            let mut child = node + 1;
+                            for i in 0..number_of_children {
+                                let child_entry = if i == 0 {
+                                    entry
+                                } else {
+                                    &intermediate_nodes[i - 1]
+                                };
+                                let child_exit = if i == number_of_children - 1 {
+                                    exit
+                                } else {
+                                    &intermediate_nodes[i]
+                                };
+
+                                child = self.node_to_dot(graph, child, child_entry, child_exit);
+                            }
+                            child
+                        }
+                        $crate::TreeNode::Operator(
+                            $crate::TreeOperator::Concurrent,
+                            number_of_children,
+                        ) => {
+                            let split = Gateway::And(graphable::create_gateway(graph, "+"));
+                            graphable::create_edge(graph, entry.handle(), split.handle(), "");
+                            let join = Gateway::And(graphable::create_gateway(graph, "+"));
+                            graphable::create_edge(graph, join.handle(), exit.handle(), "");
+
+                            let mut child = node + 1;
+                            for _ in 0..number_of_children {
+                                child = self.node_to_dot(graph, child, &split, &join);
+                            }
+                            child
+                        }
+                        $crate::TreeNode::Operator(
+                            $crate::TreeOperator::Or,
+                            number_of_children,
+                        ) => {
+                            let split = Gateway::Or(graphable::create_gateway(graph, "o"));
+                            graphable::create_edge(graph, entry.handle(), split.handle(), "");
+                            let join = Gateway::Or(graphable::create_gateway(graph, "o"));
+                            graphable::create_edge(graph, join.handle(), exit.handle(), "");
+
+                            let mut child = node + 1;
+                            for _ in 0..number_of_children {
+                                child = self.node_to_dot(graph, child, &split, &join);
+                            }
+                            child
+                        }
+                        $crate::TreeNode::Operator(
+                            $crate::TreeOperator::Interleaved,
+                            number_of_children,
+                        ) => {
+                            let split = Gateway::Int(graphable::create_gateway(graph, "↔"));
+                            graphable::create_edge(graph, entry.handle(), split.handle(), "");
+                            let join = Gateway::Int(graphable::create_gateway(graph, "↔"));
+                            graphable::create_edge(graph, join.handle(), exit.handle(), "");
+
+                            let mut child = node + 1;
+                            for _ in 0..number_of_children {
+                                child = self.node_to_dot(graph, child, &split, &join);
+                            }
+                            child
+                        }
+                        $crate::TreeNode::Operator(
+                            $crate::TreeOperator::Loop,
+                            number_of_children,
+                        ) => {
+                            let split = Gateway::Xor(graphable::create_dot(graph));
+                            graphable::create_edge(graph, entry.handle(), split.handle(), "");
+                            let join = Gateway::Xor(graphable::create_dot(graph));
+                            graphable::create_edge(graph, join.handle(), exit.handle(), "");
+
+                            let mut child = node + 1;
+
+                            child = self.node_to_dot(graph, child, &split, &join);
+
+                            for _ in 1..number_of_children {
+                                child = self.node_to_dot(graph, child, &join, &split);
+                            }
+
+                            child
+                        }
+                    }
                 }
             }
         };
@@ -1072,126 +1196,41 @@ pub(crate) mod graph {
     tree_graphable!(ProcessTree);
 
     impl ProcessTree {
-        fn node_to_dot(
+        fn sink_to_dot(&self, graph: &mut VisualGraph) -> NodeHandle {
+            let shape = ShapeKind::Circle(String::new());
+            let mut look = StyleAttr::simple();
+            look.fill_color = Some(Color::fast("red"));
+            let orientation = Orientation::LeftToRight;
+            let size = get_shape_size(orientation, &shape, look.font_size / 10, true);
+            let node = layout::std_shapes::shapes::Element::create(shape, look, orientation, size);
+            graph.add_node(node)
+        }
+
+        fn tau_to_dot(
             &self,
-            graph: &mut layout::topo::layout::VisualGraph,
-            node: usize,
+            graph: &mut VisualGraph,
+            _node: usize,
             entry: &Gateway,
             exit: &Gateway,
-        ) -> usize {
-            match self.tree[node] {
-                TreeNode::Tau => {
-                    graphable::create_edge(graph, entry.handle(), exit.handle(), "");
-                    node + 1
-                }
-                TreeNode::Activity(activity) => {
-                    let transition = graphable::create_transition(
-                        graph,
-                        self.activity_key.activity_to_label(&activity),
-                        "",
-                    );
-                    graphable::create_edge(graph, entry.handle(), &transition, "");
-                    graphable::create_edge(graph, &transition, exit.handle(), "");
-                    node + 1
-                }
-                TreeNode::Operator(TreeOperator::Xor, number_of_children) => {
-                    let mut child = node + 1;
-                    let child_entry = if !entry.is_xor() {
-                        let x = Gateway::Xor(graphable::create_dot(graph));
-                        graphable::create_edge(graph, entry.handle(), x.handle(), "");
-                        x
-                    } else {
-                        *entry
-                    };
-                    let child_exit = if !exit.is_xor() {
-                        let x = Gateway::Xor(graphable::create_dot(graph));
-                        graphable::create_edge(graph, x.handle(), exit.handle(), "");
-                        x
-                    } else {
-                        *exit
-                    };
-                    for _ in 0..number_of_children {
-                        child =
-                            ProcessTree::node_to_dot(self, graph, child, &child_entry, &child_exit);
-                    }
-                    child
-                }
-                TreeNode::Operator(TreeOperator::Sequence, number_of_children) => {
-                    let intermediate_nodes = (0..(number_of_children - 1))
-                        .map(|_| Gateway::Xor(graphable::create_dot(graph)))
-                        .collect::<Vec<_>>();
+        ) {
+            graphable::create_edge(graph, entry.handle(), exit.handle(), "");
+        }
 
-                    let mut child = node + 1;
-                    for i in 0..number_of_children {
-                        let child_entry = if i == 0 {
-                            entry
-                        } else {
-                            &intermediate_nodes[i - 1]
-                        };
-                        let child_exit = if i == number_of_children - 1 {
-                            exit
-                        } else {
-                            &intermediate_nodes[i]
-                        };
-
-                        child =
-                            ProcessTree::node_to_dot(self, graph, child, child_entry, child_exit);
-                    }
-                    child
-                }
-                TreeNode::Operator(TreeOperator::Concurrent, number_of_children) => {
-                    let split = Gateway::And(graphable::create_gateway(graph, "+"));
-                    graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                    let join = Gateway::And(graphable::create_gateway(graph, "+"));
-                    graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                    let mut child = node + 1;
-                    for _ in 0..number_of_children {
-                        child = ProcessTree::node_to_dot(self, graph, child, &split, &join);
-                    }
-                    child
-                }
-                TreeNode::Operator(TreeOperator::Or, number_of_children) => {
-                    let split = Gateway::Or(graphable::create_gateway(graph, "o"));
-                    graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                    let join = Gateway::Or(graphable::create_gateway(graph, "o"));
-                    graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                    let mut child = node + 1;
-                    for _ in 0..number_of_children {
-                        child = ProcessTree::node_to_dot(self, graph, child, &split, &join);
-                    }
-                    child
-                }
-                TreeNode::Operator(TreeOperator::Interleaved, number_of_children) => {
-                    let split = Gateway::Int(graphable::create_gateway(graph, "↔"));
-                    graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                    let join = Gateway::Int(graphable::create_gateway(graph, "↔"));
-                    graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                    let mut child = node + 1;
-                    for _ in 0..number_of_children {
-                        child = ProcessTree::node_to_dot(self, graph, child, &split, &join);
-                    }
-                    child
-                }
-                TreeNode::Operator(TreeOperator::Loop, number_of_children) => {
-                    let split = Gateway::Xor(graphable::create_dot(graph));
-                    graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                    let join = Gateway::Xor(graphable::create_dot(graph));
-                    graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                    let mut child = node + 1;
-
-                    child = ProcessTree::node_to_dot(self, graph, child, &split, &join);
-
-                    for _ in 1..number_of_children {
-                        child = ProcessTree::node_to_dot(self, graph, child, &join, &split);
-                    }
-
-                    child
-                }
-            }
+        fn activity_to_dot(
+            &self,
+            graph: &mut VisualGraph,
+            _node: usize,
+            activity: Activity,
+            entry: &Gateway,
+            exit: &Gateway,
+        ) {
+            let transition = graphable::create_transition(
+                graph,
+                self.activity_key.activity_to_label(&activity),
+                "",
+            );
+            graphable::create_edge(graph, entry.handle(), &transition, "");
+            graphable::create_edge(graph, &transition, exit.handle(), "");
         }
     }
 
@@ -2826,8 +2865,8 @@ mod tests {
 
     #[test]
     fn graphable() {
-        let fin = fs::read_to_string("testfiles/tree.ptree").unwrap();
-        let tree = fin.parse::<ProcessTree>().unwrap();
+        let fin = fs::read_to_string("testfiles/all_operators.sptree").unwrap();
+        let tree = fin.parse::<StochasticProcessTree>().unwrap();
 
         let _png = tree.to_png().unwrap();
         // fs::write("out.png", png.0).unwrap();

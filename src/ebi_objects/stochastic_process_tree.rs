@@ -1,12 +1,8 @@
-use super::process_tree::graph::Gateway;
 use crate::{
     ActivityKey, EbiObject, Exportable, Importable, TreeNode, TreeOperator,
-    ebi_objects::process_tree::{edit::tree_edit, graph::tree_graphable, tree},
+    ebi_objects::process_tree::{edit::tree_edit, tree},
     line_reader::LineReader,
-    traits::{
-        graphable,
-        importable::{ImporterParameter, ImporterParameterValues, from_string},
-    },
+    traits::importable::{ImporterParameter, ImporterParameterValues, from_string},
 };
 use ebi_activity_key::HasActivityKey;
 #[cfg(any(test, doctest, feature = "testactivities"))]
@@ -16,7 +12,6 @@ use ebi_bpmn::ebi_arithmetic::{
     anyhow::{Context, Result, anyhow},
 };
 use ebi_derive::ActivityKey;
-use layout::topo::layout::VisualGraph;
 use std::{fmt::Display, sync::OnceLock};
 
 pub const HEADER: &str = "stochastic process tree";
@@ -246,142 +241,6 @@ impl StochasticProcessTree {
         Ok(())
     }
 
-    fn node_to_dot(
-        &self,
-        graph: &mut VisualGraph,
-        node: usize,
-        entry: &Gateway,
-        exit: &Gateway,
-    ) -> usize {
-        match self.tree[node] {
-            TreeNode::Tau => {
-                graphable::create_edge(graph, entry.handle(), exit.handle(), "");
-                node + 1
-            }
-            TreeNode::Activity(activity) => {
-                let transition = graphable::create_transition(
-                    graph,
-                    self.activity_key.activity_to_label(&activity),
-                    "",
-                );
-                graphable::create_edge(graph, entry.handle(), &transition, "");
-                graphable::create_edge(graph, &transition, exit.handle(), "");
-                node + 1
-            }
-            TreeNode::Operator(TreeOperator::Xor, number_of_children) => {
-                let mut child = node + 1;
-                let child_entry = if !entry.is_xor() {
-                    let x = Gateway::Xor(graphable::create_dot(graph));
-                    graphable::create_edge(graph, entry.handle(), x.handle(), "");
-                    x
-                } else {
-                    *entry
-                };
-                let child_exit = if !entry.is_xor() {
-                    let x = Gateway::Xor(graphable::create_dot(graph));
-                    graphable::create_edge(graph, x.handle(), exit.handle(), "");
-                    x
-                } else {
-                    *exit
-                };
-                for _ in 0..number_of_children {
-                    child = StochasticProcessTree::node_to_dot(
-                        self,
-                        graph,
-                        child,
-                        &child_entry,
-                        &child_exit,
-                    );
-                }
-                child
-            }
-            TreeNode::Operator(TreeOperator::Sequence, number_of_children) => {
-                let intermediate_nodes = (0..(number_of_children - 1))
-                    .map(|_| Gateway::Xor(graphable::create_dot(graph)))
-                    .collect::<Vec<_>>();
-
-                let mut child = node + 1;
-                for i in 0..number_of_children {
-                    let child_entry = if i == 0 {
-                        entry
-                    } else {
-                        &intermediate_nodes[i - 1]
-                    };
-                    let child_exit = if i == number_of_children - 1 {
-                        exit
-                    } else {
-                        &intermediate_nodes[i]
-                    };
-
-                    child = StochasticProcessTree::node_to_dot(
-                        self,
-                        graph,
-                        child,
-                        child_entry,
-                        child_exit,
-                    );
-                }
-                child
-            }
-            TreeNode::Operator(TreeOperator::Concurrent, number_of_children) => {
-                let split = Gateway::And(graphable::create_gateway(graph, "+"));
-                graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                let join = Gateway::And(graphable::create_gateway(graph, "+"));
-                graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                let mut child = node + 1;
-                for _ in 0..number_of_children {
-                    child = StochasticProcessTree::node_to_dot(self, graph, child, &split, &join);
-                }
-                child
-            }
-            TreeNode::Operator(TreeOperator::Or, number_of_children) => {
-                let split = Gateway::Or(graphable::create_gateway(graph, "o"));
-                graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                let join = Gateway::Or(graphable::create_gateway(graph, "o"));
-                graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                let mut child = node + 1;
-                for _ in 0..number_of_children {
-                    child = StochasticProcessTree::node_to_dot(self, graph, child, &split, &join);
-                }
-                child
-            }
-            TreeNode::Operator(TreeOperator::Interleaved, number_of_children) => {
-                let split = Gateway::Int(graphable::create_gateway(graph, "↔"));
-                graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                let join = Gateway::Int(graphable::create_gateway(graph, "↔"));
-                graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                let mut child = node + 1;
-                for _ in 0..number_of_children {
-                    child = StochasticProcessTree::node_to_dot(self, graph, child, &split, &join);
-                }
-                child
-            }
-            TreeNode::Operator(TreeOperator::Loop, number_of_children) => {
-                let split = Gateway::Xor(graphable::create_dot(graph));
-                graphable::create_edge(graph, entry.handle(), split.handle(), "");
-                let join = Gateway::Xor(graphable::create_dot(graph));
-                graphable::create_edge(graph, join.handle(), exit.handle(), "");
-
-                let mut child = node + 1;
-
-                child = StochasticProcessTree::node_to_dot(self, graph, child, &split, &join);
-
-                if number_of_children == 1 {
-                    graphable::create_edge(graph, join.handle(), split.handle(), "");
-                } else {
-                    for _ in 1..number_of_children {
-                        child =
-                            StochasticProcessTree::node_to_dot(self, graph, child, &join, &split);
-                    }
-                }
-                child
-            }
-        }
-    }
-
     fn validate_internal(&self) -> Result<()> {
         //validate the stochastic parts
         if self.termination_weight.is_not_positive() {
@@ -564,7 +423,69 @@ pub mod semantics {
     }
 }
 
-tree_graphable!(StochasticProcessTree);
+mod graphable {
+    use crate::{
+        StochasticProcessTree,
+        ebi_objects::process_tree::graph::{Gateway, tree_graphable},
+        traits::graphable,
+    };
+    use ebi_activity_key::Activity;
+    use layout::{adt::dag::NodeHandle, topo::layout::VisualGraph};
+
+    tree_graphable!(StochasticProcessTree);
+
+    impl StochasticProcessTree {
+        fn sink_to_dot(&self, graph: &mut VisualGraph) -> NodeHandle {
+            let shape = layout::std_shapes::shapes::ShapeKind::Circle(String::new());
+            let mut look = layout::core::style::StyleAttr::simple();
+            look.fill_color = Some(layout::core::color::Color::fast("red"));
+            let orientation = layout::core::base::Orientation::LeftToRight;
+            let size = layout::std_shapes::render::get_shape_size(
+                orientation,
+                &shape,
+                look.font_size / 10,
+                true,
+            );
+            let node = layout::std_shapes::shapes::Element::create(shape, look, orientation, size);
+            graph.add_node(node)
+        }
+
+        fn tau_to_dot(
+            &self,
+            graph: &mut VisualGraph,
+            node: usize,
+            entry: &Gateway,
+            exit: &Gateway,
+        ) {
+            let transition_index = self
+                .node_to_transition(node)
+                .expect("Tau leaf should be a transition.");
+            let weight = &self.transition_2_weight[transition_index];
+            graphable::create_edge(graph, entry.handle(), exit.handle(), &format!("{}", weight));
+        }
+
+        fn activity_to_dot(
+            &self,
+            graph: &mut VisualGraph,
+            node: usize,
+            activity: Activity,
+            entry: &Gateway,
+            exit: &Gateway,
+        ) {
+            let transition_index = self
+                .node_to_transition(node)
+                .expect("Tau leaf should be a transition.");
+            let weight = &self.transition_2_weight[transition_index];
+            let transition = graphable::create_transition(
+                graph,
+                self.activity_key.activity_to_label(&activity),
+                "",
+            );
+            graphable::create_edge(graph, entry.handle(), &transition, &format!("{}", weight));
+            graphable::create_edge(graph, &transition, exit.handle(), &format!("{}", weight));
+        }
+    }
+}
 
 mod edit {
     use crate::{StochasticProcessTree, TreeNode};
