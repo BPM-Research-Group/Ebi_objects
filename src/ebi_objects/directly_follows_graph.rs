@@ -1055,7 +1055,7 @@ mod edit {
     impl DirectlyFollowsGraph {
         /// Applies the closure to mutable references of (edge weights, start state weights, end state weights, empty traces weight).
         ///
-        /// Will return an error if any weight is set to zero.
+        /// Will return an error if any weight is set to a negative value.
         /// If an error is returned, the tree is not updated.
         /// Please note that the order of start and end state weights is not guaranteed.
         ///
@@ -1090,14 +1090,16 @@ mod edit {
                 }
             };
 
-            if self.weights.iter().any(|w| w.is_not_positive()) {
+            if self.weights.iter().any(|w| w.is_negative())
+                || self.start_states.values().any(|w| w.is_negative())
+                || self.end_states.values().any(|w| w.is_negative())
+                || self.empty_traces_weight.is_negative()
+            {
                 let _ = std::mem::replace(&mut self.weights, weights);
                 let _ = std::mem::replace(&mut self.start_states, start_states);
                 let _ = std::mem::replace(&mut self.end_states, end_states);
                 let _ = std::mem::replace(&mut self.empty_traces_weight, empty_traces_weight);
-                return Err(anyhow!(
-                    "A transition's weight was set to a non-positive value."
-                ));
+                return Err(anyhow!("A weight was set to a negative value."));
             }
 
             Ok(())
@@ -1105,7 +1107,7 @@ mod edit {
 
         /// Returns mutable references of (edge weights, start state weights, end state weights, empty traces weight).
         ///
-        /// It is the responsibility of the caller to ensure that all weights remain positive.
+        /// It is the responsibility of the caller to ensure that all weights remain non-negative.
         /// Please note that the order of start and end state weights is not guaranteed.
         ///
         /// See also: [Self::weights_mut()].
