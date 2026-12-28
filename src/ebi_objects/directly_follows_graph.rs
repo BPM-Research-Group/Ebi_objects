@@ -1257,6 +1257,32 @@ mod edit {
             }
         }
 
+        /// Calls the `closure` on each start activity, and removes that if it returns `false`.
+        ///
+        /// It is the responsibility of the caller to ensure that the DFG remains valid; see [Self::validate()].
+        pub fn retain_start_activities_unchecked(
+            &mut self,
+            closure: impl Fn(Activity, &Fraction) -> bool,
+        ) {
+            self.start_states.retain(|state, weight| {
+                let activity = self.state_2_activity[state];
+                (closure)(activity, weight)
+            });
+        }
+
+        /// Calls the `closure` on each end activity, and removes that if it returns `false`.
+        ///
+        /// It is the responsibility of the caller to ensure that the DFG remains valid; see [Self::validate()].
+        pub fn retain_end_activities_unchecked(
+            &mut self,
+            closure: impl Fn(Activity, &Fraction) -> bool,
+        ) {
+            self.end_states.retain(|state, weight| {
+                let activity = self.state_2_activity[state];
+                (closure)(activity, weight)
+            });
+        }
+
         /// Adds weight to the empty traces of this DFG.
         ///
         /// If the weight becomes zero, empty traces cannot happen.
