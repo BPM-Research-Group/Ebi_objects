@@ -140,6 +140,9 @@ impl DirectlyFollowsGraph {
         self.activity_2_state.keys()
     }
 
+    /// Returns an iterator over all normal (non-start, non-end, non-empty-trace) edges.
+    ///
+    /// Notice that edges may have zero probability.
     pub fn edges(&self) -> impl Iterator<Item = (Activity, Activity, &Fraction)> {
         self.sources
             .iter()
@@ -151,6 +154,11 @@ impl DirectlyFollowsGraph {
                     .zip(self.weights.iter()),
             )
             .map(|(a, (b, c))| (a, b, c))
+    }
+
+    /// Returns an iterator over all normal (non-start, non-end, non-empty-trace) edges that have a positive probability.
+    pub fn positive_edges(&self) -> impl Iterator<Item = (Activity, Activity, &Fraction)> {
+        self.edges().filter(|(_, _, f)| f.is_positive())
     }
 
     pub fn edge_weight_states(
