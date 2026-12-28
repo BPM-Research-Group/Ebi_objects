@@ -8,24 +8,24 @@ use crate::{
 use ebi_bpmn::ebi_arithmetic::{Fraction, Zero};
 
 impl From<DirectlyFollowsGraph> for StochasticDirectlyFollowsModel {
-    fn from(dfg: DirectlyFollowsGraph) -> Self {
+    fn from(value: DirectlyFollowsGraph) -> Self {
         log::info!("Convert directly follows graph into stochastic directly follows model");
 
-        let DirectlyFollowsGraph {
+        let (
             activity_key,
-            empty_traces_weight,
             state_2_activity,
+            _activity_2_state,
+            empty_traces_weight,
             sources,
             targets,
             weights,
-            start_states: start_activities,
-            end_states: end_activities,
-            ..
-        } = dfg;
+            start_states,
+            end_states,
+        ) = value.take();
 
         let start_node_weights = (0..state_2_activity.len())
             .map(|state| {
-                start_activities
+                start_states
                     .get(AutomatonState::of(state))
                     .cloned()
                     .unwrap_or_else(Fraction::zero)
@@ -33,7 +33,7 @@ impl From<DirectlyFollowsGraph> for StochasticDirectlyFollowsModel {
             .collect();
         let end_node_weights = (0..state_2_activity.len())
             .map(|state| {
-                end_activities
+                end_states
                     .get(AutomatonState::of(state))
                     .cloned()
                     .unwrap_or_else(Fraction::zero)

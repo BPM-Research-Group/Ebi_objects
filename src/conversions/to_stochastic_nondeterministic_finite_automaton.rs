@@ -106,26 +106,37 @@ impl From<StochasticDeterministicFiniteAutomaton> for StochasticNondeterministic
 
 impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
     fn from(value: DirectlyFollowsGraph) -> Self {
-        let mut result = Self::new_with_activity_key(value.activity_key.clone());
+        let (
+            activity_key,
+            state_2_activity,
+            activity_2_state,
+            empty_traces_weight,
+            sources,
+            targets,
+            weights,
+            start_states,
+            end_states,
+        ) = value.take();
+
+        let mut result = Self::new_with_activity_key(activity_key);
         let initial_state = 0;
 
         //add states
-        for _ in value.activity_key().activities() {
+        for _ in activity_2_state.keys() {
             result.add_state(); //we do not keep a map, as we can predict the numbers: 0 = initial state, 1..=n = activity states, n+1 = final state.
         }
 
         //start activities
         {
-            let mut sum_of_start_activities =
-                value.start_states.iter().map(|(_, f)| f).sum::<Fraction>();
-            sum_of_start_activities += &value.empty_traces_weight;
-            for (node, weight) in &value.start_states {
-                let activity = value.state_2_activity[node.0];
+            let mut sum_of_start_activities = start_states.iter().map(|(_, f)| f).sum::<Fraction>();
+            sum_of_start_activities += &empty_traces_weight;
+            for (node, weight) in &start_states {
+                let activity = state_2_activity[node.0];
                 result
                     .add_transition(
                         AutomatonState::of(initial_state),
                         Some(activity),
-                        AutomatonState::of(value.activity_key().activity_to_id(activity) + 1),
+                        AutomatonState::of(result.activity_key().activity_to_id(activity) + 1),
                         weight / &sum_of_start_activities,
                     )
                     .unwrap(); //by construction, outgoing probability cannot become lower than 0
@@ -136,20 +147,25 @@ impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
 
         //edges
         {
-            for activity in value.activity_key().activities() {
-                if let Some(node) = value.activity_2_state.get(*activity) {
+            for activity in activity_2_state.keys() {
+                if let Some(node) = activity_2_state.get(activity) {
                     //gather the outgoing sum
                     let mut sum = Fraction::zero();
                     {
-                        let (_, mut i) = value.binary_search(*node, AutomatonState::zero());
-                        while i < value.sources.len() && &value.sources[i] == node {
-                            if value.weights[i].is_positive() {
-                                sum += &value.weights[i];
+                        let (_, mut i) = DirectlyFollowsGraph::binary_search_external(
+                            *node,
+                            AutomatonState::zero(),
+                            &sources,
+                            &targets,
+                        );
+                        while i < sources.len() && &sources[i] == node {
+                            if weights[i].is_positive() {
+                                sum += &weights[i];
                             }
                             i += 1;
                         }
 
-                        if let Some(w) = value.end_states.get(*node)
+                        if let Some(w) = end_states.get(*node)
                             && w.is_positive()
                         {
                             sum += w;
@@ -157,21 +173,27 @@ impl From<DirectlyFollowsGraph> for StochasticNondeterministicFiniteAutomaton {
                     }
 
                     // add the edges
-                    let (_, mut i) = value.binary_search(*node, AutomatonState::zero());
-                    while i < value.sources.len() && &value.sources[i] == node {
-                        if value.weights[i].is_positive() {
+                    let (_, mut i) = DirectlyFollowsGraph::binary_search_external(
+                        *node,
+                        AutomatonState::zero(),
+                        &sources,
+                        &targets,
+                    );
+                    while i < sources.len() && &sources[i] == node {
+                        if weights[i].is_positive() {
                             result
                                 .add_transition(
                                     AutomatonState::of(
-                                        value.activity_key().activity_to_id(activity) + 1,
+                                        result.activity_key().activity_to_id(activity) + 1,
                                     ),
-                                    Some(value.state_2_activity[value.targets[i].0]),
+                                    Some(state_2_activity[targets[i].0]),
                                     AutomatonState::of(
-                                        value.activity_key().activity_to_id(
-                                            value.state_2_activity[value.targets[i].0],
-                                        ) + 1,
+                                        result
+                                            .activity_key()
+                                            .activity_to_id(state_2_activity[targets[i].0])
+                                            + 1,
                                     ),
-                                    &value.weights[i] / &sum,
+                                    &weights[i] / &sum,
                                 )
                                 .unwrap(); //by construction, remaining outgoing probability cannot become negative
                         }
@@ -356,8 +378,8 @@ mod tests {
 
         let a = dfg.activity_key_mut().label_to_activity("a");
         let b = dfg.activity_key_mut().label_to_activity("b");
-        assert_eq!(*dfg.start_activity_weight(a), Fraction::from((2, 5)));
-        assert_eq!(*dfg.start_activity_weight(b), Fraction::from((3, 5)));
+        assert_eq!(dfg.start_activity_weight(a), Some(&Fraction::from((2, 5))));
+        assert_eq!(dfg.start_activity_weight(b), Some(&Fraction::from((3, 5))));
 
         let snfa: StochasticNondeterministicFiniteAutomaton = dfg.into();
         assert_eq!(snfa.termination_probabilities.len(), 3);

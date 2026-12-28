@@ -156,14 +156,6 @@ mod tests {
         let fin = fs::read_to_string("testfiles/bpic12-a.xes.gz-dfg.dfg").unwrap();
         let mut dfg = fin.parse::<DirectlyFollowsGraph>().unwrap();
 
-        println!("== before translation");
-        println!("{:?}", dfg.activity_key);
-        println!("state_2_activity  {:?}", dfg.state_2_activity);
-        println!("activity_2_state {:?}", dfg.activity_2_state);
-        println!("start states {:?}", dfg.start_states);
-
-        println!("== after translation");
-
         let fin2 = fs::read_to_string("testfiles/bpic12-a-sample.slang").unwrap();
         let mut slang = fin2.parse::<FiniteStochasticLanguage>().unwrap();
 
@@ -181,11 +173,6 @@ mod tests {
             .activity_key()
             .try_label_to_activity("A_CANCELLED")
             .unwrap();
-
-        println!("{:?}", dfg.activity_key);
-        println!("state_2_activity  {:?}", dfg.state_2_activity);
-        println!("activity_2_state {:?}", dfg.activity_2_state);
-        println!("start states {:?}", dfg.start_states);
 
         const START_A_SUBMITTED: usize = 16;
 

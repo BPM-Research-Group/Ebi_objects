@@ -47,7 +47,7 @@ impl ProcessTree {
 
     /// It is the responsibility of the caller to ensure the tree is [valid](ProcessTree).
     ///
-    /// See also: [ProcessTree::new_unchecked()].
+    /// See also: [ProcessTree::new()].
     pub fn new_unchecked(activity_key: ActivityKey, tree: Vec<TreeNode>) -> Self {
         Self {
             activity_key,

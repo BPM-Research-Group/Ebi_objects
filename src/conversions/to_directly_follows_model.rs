@@ -1,9 +1,6 @@
-use crate::{
-    AutomatonState,
-    ebi_objects::{
-        directly_follows_graph::DirectlyFollowsGraph, directly_follows_model::DirectlyFollowsModel,
-        stochastic_directly_follows_model::StochasticDirectlyFollowsModel,
-    },
+use crate::ebi_objects::{
+    directly_follows_graph::DirectlyFollowsGraph, directly_follows_model::DirectlyFollowsModel,
+    stochastic_directly_follows_model::StochasticDirectlyFollowsModel,
 };
 use ebi_bpmn::ebi_arithmetic::Signed;
 
@@ -11,34 +8,35 @@ impl From<DirectlyFollowsGraph> for DirectlyFollowsModel {
     fn from(value: DirectlyFollowsGraph) -> Self {
         log::info!("Convert directly follows graph into directly follows model");
 
-        let start_nodes = (0..value.state_2_activity.len())
-            .map(
-                |state| match value.start_states.get(AutomatonState::of(state)) {
-                    Some(weight) => weight.is_positive(),
-                    None => false,
-                },
-            )
+        let start_nodes = value
+            .activities()
+            .map(|activity| match value.start_activity_weight(activity) {
+                Some(weight) => weight.is_positive(),
+                None => false,
+            })
             .collect();
 
-        let end_nodes = (0..value.state_2_activity.len())
-            .map(
-                |state| match value.start_states.get(AutomatonState::of(state)) {
-                    Some(weight) => weight.is_positive(),
-                    None => false,
-                },
-            )
+        let end_nodes = value
+            .activities()
+            .map(|activity| match value.end_activity_weight(activity) {
+                Some(weight) => weight.is_positive(),
+                None => false,
+            })
             .collect();
 
-        let DirectlyFollowsGraph {
+        let (
             activity_key,
+            state_2_activity,
+            _activity_2_state,
             empty_traces_weight,
             sources,
             targets,
             weights,
-            state_2_activity,
-            ..
-        } = value;
+            _start_states,
+            _end_states,
+        ) = value.take();
 
+        // filter zero-edges
         let (sources, targets) = sources
             .into_iter()
             .zip(targets.into_iter().zip(weights))

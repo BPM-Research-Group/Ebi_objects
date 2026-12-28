@@ -20,60 +20,120 @@ use ebi_bpmn::ebi_arithmetic::{
     anyhow::{Context, Result, anyhow},
 };
 use ebi_derive::ActivityKey;
-use intmap::{Entry, IntMap};
+use intmap::IntMap;
 use layout::topo::layout::VisualGraph;
 use serde_json::Value;
 use std::{
     cmp::Ordering,
-    collections::{HashMap, hash_map},
+    collections::{BTreeMap, HashMap, hash_map},
     fmt::Display,
 };
 
-/// A directly follows graph: a graph of weighted transitions (normalised on-the-fly), supports empty traces, and explicit start and end activities.
-/// The fields are public, however for convenience of access, the traits `AutomatonSemantics` and `StochasticAutomatonSemantics` are recommended.
+/// A directly follows graph: a graph of weighted transitions between [Activity]s, which supports empty traces, and explicit start and end activities.
+///
+/// The behaviour is best accessed through the traits [AutomatonSemantics] and [StochasticAutomatonSemantics].
+///
+/// There are strict requirements for a DFG to be valid; see [Self::validate()].
+/// In particular, the sum of incoming edge frequencies must match the sum of outgoing frequencies for each [Activity].
+/// As this is impossible to retain with basic edit operations, most edit operations are `_unchecked` and may leave the DFG in an invalid state.
 #[derive(ActivityKey, Clone, Debug)]
 pub struct DirectlyFollowsGraph {
-    pub activity_key: ActivityKey,
+    activity_key: ActivityKey,
 
     /// Invariant: each activity appears only once.
-    pub state_2_activity: Vec<Activity>,
+    state_2_activity: Vec<Activity>,
 
     /// Invariant: each activity appears only once
-    pub activity_2_state: IntMap<Activity, AutomatonState>,
+    activity_2_state: BTreeMap<Activity, AutomatonState>,
 
-    pub empty_traces_weight: Fraction,
+    empty_traces_weight: Fraction,
 
     /// edge -> source of edge. Edges are sorted by and unique for (source, target).
-    pub sources: Vec<AutomatonState>,
+    sources: Vec<AutomatonState>,
 
     /// edge -> target of edge. Edges are sorted by and unique for (source, target).
-    pub targets: Vec<AutomatonState>,
+    targets: Vec<AutomatonState>,
 
     /// edge -> how often observed. Edges are sorted by and unique for (source, target).
-    pub weights: Vec<Fraction>,
+    weights: Vec<Fraction>,
 
     /// state -> how often observed as a start state
-    pub start_states: IntMap<AutomatonState, Fraction>,
+    start_states: IntMap<AutomatonState, Fraction>,
 
     /// state -> how often observed as an end state
-    pub end_states: IntMap<AutomatonState, Fraction>,
-
-    zero: Fraction,
+    end_states: IntMap<AutomatonState, Fraction>,
 }
 
 impl DirectlyFollowsGraph {
+    /// Create a new DFG with the given fields.
+    ///
+    /// Returns an error when the tree is not [valid](Self::validate()).
+    ///
+    /// See also: [Self::new_unchecked()].
+    pub fn new(
+        activity_key: ActivityKey,
+        state_2_activity: Vec<Activity>,
+        activity_2_state: BTreeMap<Activity, AutomatonState>,
+        empty_traces_weight: Fraction,
+        sources: Vec<AutomatonState>,
+        targets: Vec<AutomatonState>,
+        weights: Vec<Fraction>,
+        start_states: IntMap<AutomatonState, Fraction>,
+        end_states: IntMap<AutomatonState, Fraction>,
+    ) -> Result<Self> {
+        let result = Self::new_unchecked(
+            activity_key,
+            state_2_activity,
+            activity_2_state,
+            empty_traces_weight,
+            sources,
+            targets,
+            weights,
+            start_states,
+            end_states,
+        );
+        result.validate()?;
+        Ok(result)
+    }
+
+    /// It is the responsibility of the caller to ensure the tree is [valid](Self::validate()).
+    ///
+    /// See also: [DirectlyFollowsGraph::new_unchecked()].
+    pub fn new_unchecked(
+        activity_key: ActivityKey,
+        state_2_activity: Vec<Activity>,
+        activity_2_state: BTreeMap<Activity, AutomatonState>,
+        empty_traces_weight: Fraction,
+        sources: Vec<AutomatonState>,
+        targets: Vec<AutomatonState>,
+        weights: Vec<Fraction>,
+        start_states: IntMap<AutomatonState, Fraction>,
+        end_states: IntMap<AutomatonState, Fraction>,
+    ) -> Self {
+        Self {
+            activity_key,
+            state_2_activity,
+            activity_2_state,
+            empty_traces_weight,
+            sources,
+            targets,
+            weights,
+            start_states,
+            end_states,
+        }
+    }
+
     pub fn new_with_activity_key(activity_key: ActivityKey) -> Self {
         Self {
             empty_traces_weight: Fraction::zero(),
             activity_key,
             state_2_activity: vec![],
-            activity_2_state: IntMap::new(),
+            activity_2_state: BTreeMap::new(),
             sources: vec![],
             targets: vec![],
             weights: vec![],
             start_states: IntMap::new(),
             end_states: IntMap::new(),
-            zero: Fraction::zero(),
         }
     }
 
@@ -81,6 +141,9 @@ impl DirectlyFollowsGraph {
     /// - Every activity must have its start weight plus incoming weights equal its end weight plus outgoing weights;
     /// - Every weight must be non-negative.
     pub fn validate(&self) -> Result<()> {
+        // check for duplicates
+
+        // check inflow and outflow
         let mut inflow = vec![Fraction::zero(); self.state_2_activity.len()];
         let mut outflow = inflow.clone();
 
@@ -136,8 +199,40 @@ impl DirectlyFollowsGraph {
         Ok(())
     }
 
+    /// Deconstruct the DFG by taking its internal components.
+    pub(crate) fn take(
+        self,
+    ) -> (
+        ActivityKey,
+        Vec<Activity>,
+        BTreeMap<Activity, AutomatonState>,
+        Fraction,
+        Vec<AutomatonState>,
+        Vec<AutomatonState>,
+        Vec<Fraction>,
+        IntMap<AutomatonState, Fraction>,
+        IntMap<AutomatonState, Fraction>,
+    ) {
+        (
+            self.activity_key,
+            self.state_2_activity,
+            self.activity_2_state,
+            self.empty_traces_weight,
+            self.sources,
+            self.targets,
+            self.weights,
+            self.start_states,
+            self.end_states,
+        )
+    }
+
+    pub fn number_of_activities(&self) -> usize {
+        self.activity_2_state.len()
+    }
+
+    /// Returns the activities in the DFG in their natural order according to the [ActivityKey].
     pub fn activities(&self) -> impl Iterator<Item = Activity> {
-        self.activity_2_state.keys()
+        self.activity_2_state.keys().copied()
     }
 
     /// Returns an iterator over all normal (non-start, non-end, non-empty-trace) edges.
@@ -156,17 +251,12 @@ impl DirectlyFollowsGraph {
             .map(|(a, (b, c))| (a, b, c))
     }
 
-    /// Returns an iterator over all normal (non-start, non-end, non-empty-trace) edges that have a positive probability.
-    pub fn positive_edges(&self) -> impl Iterator<Item = (Activity, Activity, &Fraction)> {
-        self.edges().filter(|(_, _, f)| f.is_positive())
-    }
+    /// Returns the weight of the indicated edge, or None if it does not exist.
+    pub fn edge_weight(&self, source: Activity, target: Activity) -> Option<&Fraction> {
+        let source_state = self.activity_2_state.get(&source)?;
+        let target_state = self.activity_2_state.get(&target)?;
 
-    pub fn edge_weight_states(
-        &self,
-        source: AutomatonState,
-        target: AutomatonState,
-    ) -> Option<&Fraction> {
-        let (found, from) = self.binary_search(source, target);
+        let (found, from) = self.binary_search(*source_state, *target_state);
         if found {
             Some(&self.weights[from])
         } else {
@@ -174,27 +264,11 @@ impl DirectlyFollowsGraph {
         }
     }
 
-    pub fn edge_weight(&self, source: Activity, target: Activity) -> &Fraction {
-        if let (Some(source), Some(target)) = (
-            self.activity_2_state.get(source),
-            self.activity_2_state.get(target),
-        ) {
-            let (found, from) = self.binary_search(*source, *target);
-            if found {
-                &self.weights[from]
-            } else {
-                &self.zero
-            }
-        } else {
-            &self.zero
-        }
-    }
-
     /// Returns whether the activity is a start activity.
     ///
     /// Notice that it may still have frequency zero.
     pub fn is_start_activity(&self, activity: Activity) -> bool {
-        if let Some(state) = self.activity_2_state.get(activity) {
+        if let Some(state) = self.activity_2_state.get(&activity) {
             self.start_states.contains_key(*state)
         } else {
             false
@@ -205,7 +279,7 @@ impl DirectlyFollowsGraph {
     ///
     /// Notice that it may still have frequency zero.
     pub fn is_end_activity(&self, activity: Activity) -> bool {
-        if let Some(state) = self.activity_2_state.get(activity) {
+        if let Some(state) = self.activity_2_state.get(&activity) {
             self.end_states.contains_key(*state)
         } else {
             false
@@ -230,61 +304,36 @@ impl DirectlyFollowsGraph {
             .map(|(state, _)| self.state_2_activity[state])
     }
 
-    pub fn start_activity_weight(&self, activity: Activity) -> &Fraction {
-        if let Some(node) = self.activity_2_state.get(activity) {
-            self.start_states.get(*node).unwrap_or(&self.zero)
-        } else {
-            &self.zero
-        }
+    /// Returns the weight of the start activity, or `None` if the activity is not a start activity.
+    pub fn start_activity_weight(&self, activity: Activity) -> Option<&Fraction> {
+        let state = self.activity_2_state.get(&activity)?;
+        self.start_states.get(*state)
     }
 
-    pub fn end_activity_weight(&self, activity: Activity) -> &Fraction {
-        if let Some(node) = self.activity_2_state.get(activity) {
-            self.end_states.get(*node).unwrap_or(&self.zero)
-        } else {
-            &self.zero
-        }
+    /// Returns the weight of the end activity, or `None` if the activity is not an end activity.
+    pub fn end_activity_weight(&self, activity: Activity) -> Option<&Fraction> {
+        let state = self.activity_2_state.get(&activity)?;
+        self.end_states.get(*state)
     }
 
-    /// Returns whether the activity is a start node.
+    /// Returns how often the [Activity] appears in the DFG.
     ///
-    /// Notice that the activity may still have frequency zero.
-    pub fn is_start_node(&self, activity: Activity) -> bool {
-        if let Some(node) = self.activity_2_state.get(activity) {
-            self.start_states.contains_key(*node)
-        } else {
-            false
+    /// Only counts the incoming edges, which in a [valid](Self::validate()) DFG is equivalent to the outgoing edges.
+    pub fn activity_cardinality(&self, activity: Activity) -> Option<Fraction> {
+        let state = self.activity_2_state.get(&activity)?;
+
+        let mut result = match self.end_states.get(*state) {
+            Some(a) => a.clone(),
+            None => Fraction::zero(),
+        };
+
+        let (_, mut i) = self.binary_search(*state, AutomatonState::zero());
+        while i < self.sources.len() && &self.sources[i] == state {
+            result += &self.weights[i];
+            i += 1;
         }
-    }
 
-    /// Returns whether the activity is an end node.
-    ///
-    /// Notice that the activity may still have frequency zero.
-    pub fn is_end_node(&self, activity: Activity) -> bool {
-        if let Some(node) = self.activity_2_state.get(activity) {
-            self.end_states.contains_key(*node)
-        } else {
-            false
-        }
-    }
-
-    pub fn activity_cardinality(&self, activity: Activity) -> Fraction {
-        if let Some(node) = self.activity_2_state.get(activity) {
-            let mut result = match self.end_states.get(*node) {
-                Some(a) => a.clone(),
-                None => Fraction::zero(),
-            };
-
-            let (_, mut i) = self.binary_search(*node, AutomatonState::zero());
-            while i < self.sources.len() && &self.sources[i] == node {
-                result += &self.weights[i];
-                i += 1;
-            }
-
-            result
-        } else {
-            Fraction::zero()
-        }
+        Some(result)
     }
 
     pub fn has_empty_traces(&self) -> bool {
@@ -292,8 +341,8 @@ impl DirectlyFollowsGraph {
     }
 
     pub fn contains_edge(&self, source: Activity, target: Activity) -> bool {
-        if let Some(source_state) = self.activity_2_state.get(source)
-            && let Some(target_state) = self.activity_2_state.get(target)
+        if let Some(source_state) = self.activity_2_state.get(&source)
+            && let Some(target_state) = self.activity_2_state.get(&target)
         {
             let (found, _) = self.binary_search(*source_state, *target_state);
             return found;
@@ -301,37 +350,8 @@ impl DirectlyFollowsGraph {
         false
     }
 
-    pub fn add_start_activity(&mut self, activity: Activity, weight: &Fraction) {
-        let node = self.add_or_get_state(activity);
-        match self.start_states.entry(node) {
-            Entry::Occupied(mut occupied_entry) => *occupied_entry.get_mut() += weight,
-            Entry::Vacant(vacant_entry) => {
-                vacant_entry.insert(weight.clone());
-            }
-        }
-    }
-
-    pub fn add_end_activity(&mut self, activity: Activity, weight: &Fraction) {
-        let node = self.add_or_get_state(activity);
-        match self.end_states.entry(node) {
-            Entry::Occupied(mut occupied_entry) => *occupied_entry.get_mut() += weight,
-            Entry::Vacant(vacant_entry) => {
-                vacant_entry.insert(weight.clone());
-            }
-        }
-    }
-
-    pub fn remove_start_activity(&mut self, activity: Activity) {
-        let node = self.add_or_get_state(activity);
-        self.start_states.remove(node);
-    }
-
-    pub fn remove_end_activity(&mut self, activity: Activity) {
-        let node = self.add_or_get_state(activity);
-        self.end_states.remove(node);
-    }
-
     /// Returns the incoming edges of an activity.
+    ///
     /// Expensive operation.
     pub fn incoming_edges(&self, target: Activity) -> impl Iterator<Item = (Activity, &Fraction)> {
         self.sources
@@ -350,10 +370,11 @@ impl DirectlyFollowsGraph {
     }
 
     /// Returns the outgoing edges of an activity.
+    ///
     /// Cheap operation.
     pub fn outgoing_edges(&self, source: Activity) -> Vec<(Activity, &Fraction)> {
         let mut result = vec![];
-        if let Some(source_state) = self.activity_2_state.get(source) {
+        if let Some(source_state) = self.activity_2_state.get(&source) {
             //add edges
             let (_, mut i) = self.binary_search(*source_state, AutomatonState::zero());
             while i < self.sources.len() && self.sources[i] == *source_state {
@@ -367,30 +388,39 @@ impl DirectlyFollowsGraph {
         }
     }
 
-    pub fn binary_search(&self, source: AutomatonState, target: AutomatonState) -> (bool, usize) {
-        if self.sources.is_empty() {
+    fn binary_search(&self, source: AutomatonState, target: AutomatonState) -> (bool, usize) {
+        Self::binary_search_external(source, target, &self.sources, &self.targets)
+    }
+
+    pub(crate) fn binary_search_external(
+        source: AutomatonState,
+        target: AutomatonState,
+        sources: &[AutomatonState],
+        targets: &[AutomatonState],
+    ) -> (bool, usize) {
+        if sources.is_empty() {
             return (false, 0);
         }
 
-        let mut size = self.sources.len();
+        let mut size = sources.len();
         let mut left = 0;
         let mut right = size;
         while left < right {
             let mid = left + size / 2;
 
-            let cmp = Self::compare(source, target, self.sources[mid], self.targets[mid]);
+            let cmp = Self::compare(source, target, sources[mid], targets[mid]);
 
             left = if cmp == Ordering::Less { mid + 1 } else { left };
             right = if cmp == Ordering::Greater { mid } else { right };
             if cmp == Ordering::Equal {
-                assert!(mid < self.sources.len());
+                assert!(mid < sources.len());
                 return (true, mid);
             }
 
             size = right - left;
         }
 
-        assert!(left <= self.sources.len());
+        assert!(left <= sources.len());
         (false, left)
     }
 
@@ -555,7 +585,7 @@ impl Importable for DirectlyFollowsGraph {
             match frequencies_in.entry(activity) {
                 hash_map::Entry::Occupied(occupied_entry) => {
                     let weight = occupied_entry.remove();
-                    result.add_start_activity(activity, &weight);
+                    result.add_start_activity_unchecked(activity, &weight);
                 }
                 hash_map::Entry::Vacant(_) => {
                     //activity not declared
@@ -577,7 +607,7 @@ impl Importable for DirectlyFollowsGraph {
             match frequencies_out.entry(activity) {
                 hash_map::Entry::Occupied(occupied_entry) => {
                     let weight = occupied_entry.remove();
-                    result.add_end_activity(activity, &weight);
+                    result.add_end_activity_unchecked(activity, &weight);
                 }
                 hash_map::Entry::Vacant(_) => {
                     //activity not declared
@@ -594,7 +624,7 @@ impl Importable for DirectlyFollowsGraph {
         result.empty_traces_weight =
             json::read_field_fraction_or_null(&json, "empty_traces_weight")
                 .with_context(|| "Reading field `empty_traces_weight`.".to_string())?
-                .unwrap_or_else(|| Fraction::zero());
+                .unwrap_or_else(Fraction::zero);
 
         if result.empty_traces_weight.is_negative() {
             return Err(anyhow!("The weight of empty traces is negative."));
@@ -677,7 +707,7 @@ impl Display for DirectlyFollowsGraph {
             self.activity_key
                 .activities()
                 .map(|activity| {
-                    let cardinality = self.activity_cardinality(*activity);
+                    let cardinality = self.activity_cardinality(*activity).unwrap();
                     (self.activity_key.activity_to_label(activity).to_string(), {
                         Value::String(cardinality.to_string())
                     })
@@ -771,7 +801,7 @@ impl Graphable for DirectlyFollowsGraph {
         let mut nodes = vec![sink; self.activity_key.len()];
         for activity in self.activity_key.activities() {
             let id = self.activity_key.activity_to_id(*activity);
-            let cardinality = self.activity_cardinality(*activity);
+            let cardinality = self.activity_cardinality(*activity).unwrap();
             nodes[id] = graphable::create_transition(
                 &mut graph,
                 self.activity_key.activity_to_label(activity),
@@ -957,7 +987,7 @@ impl AutomatonSemantics for DirectlyFollowsGraph {
             //add transition to final state
             if self
                 .end_activity_weight(self.state_2_activity[state])
-                .is_positive()
+                .is_some_and(|w| w.is_positive())
             {
                 result.push(self.sources.len())
             }
@@ -1052,19 +1082,63 @@ mod edit {
     use anyhow::{Result, anyhow};
     use ebi_activity_key::Activity;
     use ebi_bpmn::ebi_arithmetic::{Fraction, Signed};
+    use intmap::Entry;
+    use std::collections::btree_map;
 
     impl DirectlyFollowsGraph {
         /// Adds an activity to the DFG, or returns its state if it was already there.
         pub(super) fn add_or_get_state(&mut self, activity: Activity) -> AutomatonState {
             let new_node = AutomatonState::of(self.activity_2_state.len());
             match self.activity_2_state.entry(activity) {
-                intmap::Entry::Occupied(occupied_entry) => *occupied_entry.get(),
-                intmap::Entry::Vacant(vacant_entry) => {
+                btree_map::Entry::Occupied(occupied_entry) => *occupied_entry.get(),
+                btree_map::Entry::Vacant(vacant_entry) => {
                     self.state_2_activity.push(activity);
                     vacant_entry.insert(new_node);
                     new_node
                 }
             }
+        }
+
+        /// Adds a start activity to the DFG.
+        ///
+        /// May leave the DFG in an invalid state; see [Self::validate()]; it is the responsibility of the caller to ensure validity.
+        pub fn add_start_activity_unchecked(&mut self, activity: Activity, weight: &Fraction) {
+            let node = self.add_or_get_state(activity);
+            match self.start_states.entry(node) {
+                Entry::Occupied(mut occupied_entry) => *occupied_entry.get_mut() += weight,
+                Entry::Vacant(vacant_entry) => {
+                    vacant_entry.insert(weight.clone());
+                }
+            }
+        }
+
+        /// Adds an end activity to the DFG.
+        ///
+        /// May leave the DFG in an invalid state; see [Self::validate()]; it is the responsibility of the caller to ensure validity.
+        pub fn add_end_activity_unchecked(&mut self, activity: Activity, weight: &Fraction) {
+            let node = self.add_or_get_state(activity);
+            match self.end_states.entry(node) {
+                Entry::Occupied(mut occupied_entry) => *occupied_entry.get_mut() += weight,
+                Entry::Vacant(vacant_entry) => {
+                    vacant_entry.insert(weight.clone());
+                }
+            }
+        }
+
+        /// Removes a start activity from the DFG.
+        ///
+        /// May leave the DFG in an invalid state; see [Self::validate()]; it is the responsibility of the caller to ensure validity.
+        pub fn remove_start_activity_unchecked(&mut self, activity: Activity) {
+            let node = self.add_or_get_state(activity);
+            self.start_states.remove(node);
+        }
+
+        /// Removes an end activity from the DFG.
+        ///
+        /// May leave the DFG in an invalid state; see [Self::validate()]; it is the responsibility of the caller to ensure validity.
+        pub fn remove_end_activity_unchecked(&mut self, activity: Activity) {
+            let node = self.add_or_get_state(activity);
+            self.end_states.remove(node);
         }
 
         /// Adds an edge to the DFG.
@@ -1091,26 +1165,22 @@ mod edit {
             }
         }
 
-        /// Returns a mutable reference to the weight of the edge.
+        /// Returns a mutable reference to the weight of the edge, or `None` if the edge does not exist.
         ///
         /// Setting this weight to zero means that the edge cannot be taken.
         ///
-        /// It is the responsibility of the caller to ensure that the DFG remains valid.
+        /// It is the responsibility of the caller to ensure that the DFG remains valid; see [Self::validate()].
         pub fn edge_weight_mut_unchecked(
             &mut self,
             source: Activity,
             target: Activity,
         ) -> Option<&mut Fraction> {
-            if let (Some(source), Some(target)) = (
-                self.activity_2_state.get(source),
-                self.activity_2_state.get(target),
-            ) {
-                let (found, from) = self.binary_search(*source, *target);
-                if found {
-                    Some(&mut self.weights[from])
-                } else {
-                    None
-                }
+            let source_state = self.activity_2_state.get(&source)?;
+            let target_state = self.activity_2_state.get(&target)?;
+
+            let (found, from) = self.binary_search(*source_state, *target_state);
+            if found {
+                Some(&mut self.weights[from])
             } else {
                 None
             }
@@ -1118,12 +1188,15 @@ mod edit {
 
         /// Removes an edge and returns its weight, or `None` if there was no such edge.
         ///
-        /// Removing an edge changes the indices of transitions.
-        /// The graph may become invalid, see [Self::validate()].
-        pub fn remove_edge(&mut self, source: Activity, target: Activity) -> Option<Fraction> {
-            let source = *self.activity_2_state.get(source)?;
-            let target = *self.activity_2_state.get(target)?;
-            let (found, edge) = self.binary_search(source, target);
+        /// It is the responsibility of the caller to ensure that the DFG remains valid; see [Self::validate()].
+        pub fn remove_edge_unchecked(
+            &mut self,
+            source: Activity,
+            target: Activity,
+        ) -> Option<Fraction> {
+            let source_state = *self.activity_2_state.get(&source)?;
+            let target_state = *self.activity_2_state.get(&target)?;
+            let (found, edge) = self.binary_search(source_state, target_state);
             if !found {
                 return None;
             }
@@ -1297,11 +1370,11 @@ mod test {
         let mut dfg = DirectlyFollowsGraph::new_with_activity_key(Default::default());
         let a = dfg.activity_key.label_to_activity("a");
         let b = dfg.activity_key.label_to_activity("b");
-        dfg.add_start_activity(a, &Fraction::from(1));
-        dfg.add_start_activity(b, &Fraction::from(3));
+        dfg.add_start_activity_unchecked(a, &Fraction::from(1));
+        dfg.add_start_activity_unchecked(b, &Fraction::from(3));
         dfg.add_edge_unchecked(a, b, &Fraction::from(1));
-        dfg.add_end_activity(a, &Fraction::from(1));
-        dfg.add_end_activity(b, &Fraction::from(4));
+        dfg.add_end_activity_unchecked(a, &Fraction::from(1));
+        dfg.add_end_activity_unchecked(b, &Fraction::from(4));
         dfg
     }
 
@@ -1377,15 +1450,15 @@ mod test {
 
         //balanced: start + incoming = outgoing + end
         dfg.add_empty_trace(&Fraction::from(2)).unwrap();
-        dfg.add_start_activity(a, &Fraction::from(3));
-        dfg.add_start_activity(b, &Fraction::from(1));
+        dfg.add_start_activity_unchecked(a, &Fraction::from(3));
+        dfg.add_start_activity_unchecked(b, &Fraction::from(1));
         dfg.add_edge_unchecked(a, b, &Fraction::from(2));
-        dfg.add_end_activity(a, &Fraction::from(1));
-        dfg.add_end_activity(b, &Fraction::from(3));
+        dfg.add_end_activity_unchecked(a, &Fraction::from(1));
+        dfg.add_end_activity_unchecked(b, &Fraction::from(3));
 
         //a removed edge, to an activity that occurs nowhere else
         dfg.add_edge_unchecked(a, c, &Fraction::from(5));
-        dfg.remove_edge(a, c);
+        dfg.remove_edge_unchecked(a, c);
 
         let mut imported = dfg
             .to_string()
@@ -1422,8 +1495,8 @@ mod test {
     fn zero_end_weight_cannot_be_taken() {
         let mut dfg = DirectlyFollowsGraph::new_with_activity_key(Default::default());
         let a = dfg.activity_key.label_to_activity("a");
-        dfg.add_end_activity(a, &Fraction::default());
-        let state = *dfg.activity_2_state.get(a).unwrap();
+        dfg.add_end_activity_unchecked(a, &Fraction::default());
+        let state = *dfg.activity_2_state.get(&a).unwrap();
         assert!(dfg.outgoing_transitions(state).is_empty());
     }
 
@@ -1434,14 +1507,14 @@ mod test {
 
         let a = dfg.activity_key.label_to_activity("a");
         let b = dfg.activity_key.label_to_activity("b");
-        dfg.add_start_activity(a, &Fraction::from(2));
+        dfg.add_start_activity_unchecked(a, &Fraction::from(2));
         dfg.add_edge_unchecked(a, b, &Fraction::from(2));
         assert!(dfg.validate().is_err());
 
-        dfg.add_end_activity(b, &Fraction::from(2));
+        dfg.add_end_activity_unchecked(b, &Fraction::from(2));
         assert!(dfg.validate().is_ok());
 
-        dfg.remove_edge(a, b);
+        dfg.remove_edge_unchecked(a, b);
         assert!(dfg.validate().is_err());
     }
 
@@ -1452,12 +1525,12 @@ mod test {
         let b = dfg.activity_key.label_to_activity("b");
         let c = dfg.activity_key.label_to_activity("c");
 
-        assert_eq!(dfg.remove_edge(a, c), None);
+        assert_eq!(dfg.remove_edge_unchecked(a, c), None);
         assert_eq!(dfg.number_of_states(), 4); //c was not added
 
-        assert_eq!(dfg.remove_edge(a, b), Some(Fraction::from(1)));
+        assert_eq!(dfg.remove_edge_unchecked(a, b), Some(Fraction::from(1)));
         assert!(!dfg.contains_edge(a, b));
         assert_eq!(dfg.edges().count(), 0);
-        assert_eq!(dfg.remove_edge(a, b), None);
+        assert_eq!(dfg.remove_edge_unchecked(a, b), None);
     }
 }
