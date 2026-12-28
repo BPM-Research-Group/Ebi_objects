@@ -293,19 +293,19 @@ impl DirectlyFollowsGraph {
     /// Returns an iterator over the start activities.
     ///
     /// Notice that the returned activities may still have frequency zero.
-    pub fn start_activities(&self) -> impl Iterator<Item = Activity> {
+    pub fn start_activities(&self) -> impl Iterator<Item = (Activity, &Fraction)> {
         self.start_states
             .iter()
-            .map(|(state, _)| self.state_2_activity[state])
+            .map(|(state, weight)| (self.state_2_activity[state], weight))
     }
 
     /// Returns an iterator over the end activities.
     ///
     /// Notice that the returned activities may still have frequency zero.
-    pub fn end_activities(&self) -> impl Iterator<Item = Activity> {
+    pub fn end_activities(&self) -> impl Iterator<Item = (Activity, &Fraction)> {
         self.end_states
             .iter()
-            .map(|(state, _)| self.state_2_activity[state])
+            .map(|(state, weight)| (self.state_2_activity[state], weight))
     }
 
     /// Returns the weight of the start activity, or `None` if the activity is not a start activity.
