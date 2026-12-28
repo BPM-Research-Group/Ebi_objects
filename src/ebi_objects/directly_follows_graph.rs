@@ -230,6 +230,10 @@ impl DirectlyFollowsGraph {
         self.activity_2_state.len()
     }
 
+    pub fn number_of_edges(&self) -> usize {
+        self.sources.len()
+    }
+
     /// Returns the activities in the DFG in their natural order according to the [ActivityKey].
     pub fn activities(&self) -> impl Iterator<Item = Activity> {
         self.activity_2_state.keys().copied()
