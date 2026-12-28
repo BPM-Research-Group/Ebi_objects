@@ -809,7 +809,7 @@ impl Graphable for DirectlyFollowsGraph {
         let mut nodes = vec![sink; self.activity_key.len()];
         for activity in self.activity_key.activities() {
             let id = self.activity_key.activity_to_id(*activity);
-            let cardinality = self.activity_cardinality(*activity).unwrap();
+            let cardinality = self.activity_cardinality(*activity).unwrap_or_default();
             nodes[id] = graphable::create_transition(
                 &mut graph,
                 self.activity_key.activity_to_label(activity),
