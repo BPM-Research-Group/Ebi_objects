@@ -140,7 +140,7 @@ impl DirectlyFollowsGraph {
         self.activity_2_state.keys()
     }
 
-    pub fn edges(&self) -> impl Iterator<Item = (Activity, (Activity, &Fraction))> {
+    pub fn edges(&self) -> impl Iterator<Item = (Activity, Activity, &Fraction)> {
         self.sources
             .iter()
             .map(|state| self.state_2_activity[state])
@@ -150,6 +150,7 @@ impl DirectlyFollowsGraph {
                     .map(|state| self.state_2_activity[state])
                     .zip(self.weights.iter()),
             )
+            .map(|(a, (b, c))| (a, b, c))
     }
 
     pub fn edge_weight_states(
@@ -402,20 +403,6 @@ impl DirectlyFollowsGraph {
         } else {
             Ordering::Equal
         }
-    }
-
-    /// Returns the [Activity] source of each non-start edge in order.
-    pub fn sources(&self) -> impl Iterator<Item = Activity> {
-        self.sources
-            .iter()
-            .map(|state| self.state_2_activity[state])
-    }
-
-    /// Returns the [Activity] target of each non-start edge in order.
-    pub fn targets(&self) -> impl Iterator<Item = Activity> {
-        self.targets
-            .iter()
-            .map(|state| self.state_2_activity[state])
     }
 }
 
