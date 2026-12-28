@@ -1133,8 +1133,14 @@ mod edit {
             Some(self.weights.remove(edge))
         }
 
-        /// Iterates over all edges, while the weight can be changed. If the weight is set to 0, the edge cannot be taken.
-        pub fn edges_mut(&mut self) -> impl Iterator<Item = (Activity, (Activity, &mut Fraction))> {
+        /// Iterates over all edges, with mutable references to the weight of each edge.
+        ///
+        /// If the weight is set to 0, the edge cannot be taken, but remains in the graph.
+        ///
+        /// It is the responsibility of the caller to ensure that the DFG remains valid; see [Self::validate()].
+        pub fn edges_mut_unchecked(
+            &mut self,
+        ) -> impl Iterator<Item = (Activity, Activity, &mut Fraction)> {
             self.sources
                 .iter()
                 .map(|state| self.state_2_activity[state])
@@ -1144,6 +1150,30 @@ mod edit {
                         .map(|state| self.state_2_activity[state])
                         .zip(self.weights.iter_mut()),
                 )
+                .map(|(a, (b, c))| (a, b, c))
+        }
+
+        /// Calls the `closure` on each normal edge, and removes the edge if it returns `false`.
+        ///
+        /// It is the responsibility of the caller to ensure that the DFG remains valid; see [Self::validate()].
+        pub fn retain_edges_unchecked(
+            &mut self,
+            closure: impl Fn(Activity, Activity, &mut Fraction) -> bool,
+        ) {
+            let mut edge_i = 0;
+            while edge_i < self.sources.len() {
+                if !(closure)(
+                    self.state_2_activity[self.sources[edge_i]],
+                    self.state_2_activity[self.targets[edge_i]],
+                    &mut self.weights[edge_i],
+                ) {
+                    self.sources.remove(edge_i);
+                    self.targets.remove(edge_i);
+                    self.weights.remove(edge_i);
+                } else {
+                    edge_i += 1;
+                }
+            }
         }
 
         /// Adds weight to the empty traces of this DFG.
