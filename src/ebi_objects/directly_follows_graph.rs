@@ -344,6 +344,10 @@ impl DirectlyFollowsGraph {
         self.empty_traces_weight.is_positive()
     }
 
+    pub fn empty_traces_weight(&self) -> &Fraction {
+        &self.empty_traces_weight
+    }
+
     pub fn contains_edge(&self, source: Activity, target: Activity) -> bool {
         if let Some(source_state) = self.activity_2_state.get(&source)
             && let Some(target_state) = self.activity_2_state.get(&target)
