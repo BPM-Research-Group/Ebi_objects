@@ -403,6 +403,20 @@ impl DirectlyFollowsGraph {
             Ordering::Equal
         }
     }
+
+    /// Returns the [Activity] source of each non-start edge in order.
+    pub fn sources(&self) -> impl Iterator<Item = Activity> {
+        self.sources
+            .iter()
+            .map(|state| self.state_2_activity[state])
+    }
+
+    /// Returns the [Activity] target of each non-start edge in order.
+    pub fn targets(&self) -> impl Iterator<Item = Activity> {
+        self.targets
+            .iter()
+            .map(|state| self.state_2_activity[state])
+    }
 }
 
 impl Importable for DirectlyFollowsGraph {
