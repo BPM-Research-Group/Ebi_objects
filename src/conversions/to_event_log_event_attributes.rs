@@ -93,11 +93,14 @@ impl From<(process_mining::EventLog, EventLogClassifier, String, String)>
         let time_attribute = attribute_key.label_to_attribute(&time);
         let resource_attribute = attribute_key.label_to_attribute(&resource);
 
+        let event_attributes = attribute_key.attributes().map(|a| (a, ())).collect();
+
         Self {
             traces,
             activity_key,
             activity_attribute,
             attribute_key,
+            event_attributes,
             time_attribute,
             resource_attribute,
         }
@@ -123,6 +126,7 @@ impl From<EventLogOcel> for EventLogEventAttributes {
 
         //gather attributes
         let mut attribute_key = AttributeKey::default();
+        let mut all_event_attributes = IntMap::default();
         let case_object_id_attribute = attribute_key.process_attribute_column(0, "a");
         let activity_attribute = attribute_key.process_attribute_column(1, "a");
         let resource_attribute = attribute_key.process_attribute_column(2, "a");
@@ -185,6 +189,7 @@ impl From<EventLogOcel> for EventLogEventAttributes {
                         let attribute = attribute_key
                             .process_attribute_value(&rust4pm_attribute.name, &attribute_value);
 
+                        all_event_attributes.insert(attribute, ());
                         attributes.insert(attribute, attribute_value);
                     }
                     attributes.insert_checked(
@@ -237,6 +242,7 @@ impl From<EventLogOcel> for EventLogEventAttributes {
         Self {
             activity_key,
             attribute_key,
+            event_attributes: all_event_attributes,
             traces,
             activity_attribute,
             resource_attribute: if resource_object_type.is_some() {
@@ -255,6 +261,7 @@ impl From<EventLogCsv> for EventLogEventAttributes {
             activity_attribute,
             activity_key,
             attribute_key,
+            event_attributes,
             traces: csv_traces,
             resource_attribute,
             time_attribute,
@@ -294,6 +301,7 @@ impl From<EventLogCsv> for EventLogEventAttributes {
         Self {
             activity_key,
             attribute_key,
+            event_attributes,
             activity_attribute,
             resource_attribute,
             time_attribute,

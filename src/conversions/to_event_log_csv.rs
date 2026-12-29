@@ -47,10 +47,15 @@ impl TryFrom<EventLog> for EventLogCsv {
             data.push((trace_id.to_string(), new_events));
         }
 
+        //create the event attributes set
+        let mut event_attributes = IntMap::default();
+        event_attributes.insert(activity_attribute, ());
+
         Ok(EventLogCsv {
             activity_attribute,
             activity_key,
             attribute_key,
+            event_attributes,
             traces: data,
             separator: event_log_csv::DEFAULT_SEPARATOR.as_bytes()[0],
             quote_character: event_log_csv::DEFAULT_QUOTE_CHARACTER.as_bytes()[0],
@@ -134,10 +139,13 @@ impl TryFrom<EventLogXes> for EventLogCsv {
         let resource_attribute = attribute_key.label_to_attribute(&resource_attribute);
         let time_attribute = attribute_key.label_to_attribute(&time_attribute);
 
+        let event_attributes = attribute_key.attributes().map(|a| (a, ())).collect();
+
         Ok(EventLogCsv {
             activity_attribute,
             activity_key,
             attribute_key,
+            event_attributes,
             traces,
             separator: DEFAULT_SEPARATOR.as_bytes()[0],
             quote_character: DEFAULT_QUOTE_CHARACTER.as_bytes()[0],
@@ -154,6 +162,7 @@ impl TryFrom<EventLogEventAttributes> for EventLogCsv {
         let EventLogEventAttributes {
             activity_key,
             attribute_key,
+            event_attributes,
             activity_attribute,
             traces,
             resource_attribute,
@@ -179,6 +188,7 @@ impl TryFrom<EventLogEventAttributes> for EventLogCsv {
             activity_attribute,
             activity_key,
             attribute_key,
+            event_attributes,
             traces: data,
             separator: event_log_csv::DEFAULT_SEPARATOR.as_bytes()[0],
             quote_character: event_log_csv::DEFAULT_QUOTE_CHARACTER.as_bytes()[0],

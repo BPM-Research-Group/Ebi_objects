@@ -78,6 +78,7 @@ pub struct EventLogCsv {
     pub(crate) activity_attribute: Attribute,
     pub(crate) activity_key: ActivityKey,
     pub(crate) attribute_key: AttributeKey,
+    pub(crate) event_attributes: IntMap<Attribute, ()>,
     pub(crate) traces: Vec<(String, Vec<IntMap<Attribute, String>>)>,
 
     pub(crate) separator: u8,
@@ -323,10 +324,13 @@ impl Importable for EventLogCsv {
         }
         let traces = traces.into_iter().collect();
 
+        let event_attributes = attribute_key.attributes().map(|a| (a, ())).collect();
+
         let mut result = Self {
             activity_attribute,
             activity_key: ActivityKey::default(),
             attribute_key,
+            event_attributes,
             traces,
             separator,
             quote_character,

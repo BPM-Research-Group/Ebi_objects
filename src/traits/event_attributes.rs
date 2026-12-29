@@ -5,6 +5,9 @@ use intmap::IntMap;
 use process_mining::core::event_data::case_centric::AttributeValue;
 
 pub trait EventAttributes {
+    /// Returns a list of all event attributes that appear in the log.
+    fn event_attributes(&self) -> &IntMap<Attribute, ()>;
+
     /// Return a map of event attributes for the given trace and event, if it exists.
     /// This is an expensive operation, as the returned values are cloned.
     fn get_event_attributes(

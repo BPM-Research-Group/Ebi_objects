@@ -42,6 +42,7 @@ use std::{
 pub struct EventLogEventAttributes {
     pub activity_key: ActivityKey,
     pub attribute_key: AttributeKey,
+    pub event_attributes: IntMap<Attribute, ()>,
     pub activity_attribute: Attribute,
     pub resource_attribute: Option<Attribute>,
     pub time_attribute: Option<Attribute>,
@@ -52,11 +53,14 @@ type Traces = Vec<(Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>)>;
 
 impl EventLogEventAttributes {
     pub fn create_attribute_key(&mut self, rust4pm_log: process_mining::EventLog) {
+        self.event_attributes.clear();
         rust4pm_log.traces.iter().for_each(|trace| {
             trace.events.iter().for_each(|event| {
                 for attribute in &event.attributes {
-                    self.attribute_key
+                    let attribute = self
+                        .attribute_key
                         .process_attribute_value(&attribute.key, &attribute.value);
+                    self.event_attributes.insert(attribute, ());
                 }
             })
         })
@@ -324,6 +328,11 @@ impl IntoEventAttributeIterator for EventLogEventAttributes {
 }
 
 impl EventAttributes for EventLogEventAttributes {
+
+    fn event_attributes(&self) -> &IntMap<Attribute, ()> {
+        &self.event_attributes
+    }
+
     fn get_event_attributes(
         &self,
         trace_index: usize,
