@@ -210,6 +210,7 @@ pub use ebi_objects::stochastic_labelled_petri_net::StochasticLabelledPetriNet;
 pub use ebi_objects::stochastic_language_of_alignments::StochasticLanguageOfAlignments;
 pub use ebi_objects::stochastic_nondeterministic_finite_automaton::StochasticNondeterministicFiniteAutomaton;
 pub use ebi_objects::stochastic_process_tree::StochasticProcessTree;
+pub use traits::importable::ImporterParameter;
 
 pub use ebi_activity_key;
 pub use ebi_arithmetic::anyhow;
