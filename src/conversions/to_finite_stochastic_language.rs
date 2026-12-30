@@ -1,6 +1,6 @@
 use crate::{
     ActivityKey, CompressedEventLog, CompressedEventLogXes, EventLogOcel, EventLogTraceAttributes,
-    EventLogXes, NumberOfTraces,
+    EventLogXes, IntoTraceIterator, NumberOfTraces,
     ebi_objects::{
         compressed_event_log_event_attributes::CompressedEventLogEventAttributes,
         compressed_event_log_trace_attributes::CompressedEventLogTraceAttributes,
@@ -11,19 +11,20 @@ use crate::{
         finite_stochastic_language::{FiniteStochasticLanguage, Map},
     },
 };
-use ebi_bpmn::ebi_arithmetic::{Fraction, f};
+use ebi_activity_key::HasActivityKey;
+use ebi_bpmn::ebi_arithmetic::{Fraction, Recip, f};
 use fnv::FnvBuildHasher;
 use indexmap::{IndexMap, map::Entry};
 
 impl From<EventLog> for FiniteStochasticLanguage {
     fn from(value: EventLog) -> Self {
         log::info!("create stochastic language");
-        let mut map = Self::new_hashmap();
 
         if value.number_of_traces() == 0 {
             return FiniteStochasticLanguage::empty();
         }
 
+        let mut map = Self::new_hashmap();
         let trace_weight = f!((1, value.number_of_traces()));
 
         let EventLog {
@@ -100,3 +101,29 @@ from_via_log!(CompressedEventLogTraceAttributes);
 from_via_log!(CompressedEventLogEventAttributes);
 from_via_log!(EventLogTraceAttributes);
 from_via_log!(EventLogEventAttributes);
+
+impl From<&EventLogCsv> for FiniteStochasticLanguage {
+    fn from(value: &EventLogCsv) -> Self {
+        log::info!("create stochastic language");
+
+        if value.number_of_traces() == 0 {
+            return FiniteStochasticLanguage::empty();
+        }
+
+        let mut map = Self::new_hashmap();
+        let trace_weight = Fraction::from(value.number_of_traces()).recip();
+
+        for trace in value.iter_traces() {
+            match map.entry(trace) {
+                Entry::Occupied(mut e) => {
+                    *e.get_mut() += &trace_weight;
+                }
+                Entry::Vacant(e) => {
+                    e.insert(trace_weight.clone());
+                }
+            }
+        }
+
+        Self::new_raw(map, value.activity_key().clone())
+    }
+}

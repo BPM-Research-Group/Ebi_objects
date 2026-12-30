@@ -41,8 +41,8 @@ pub trait EventAttributes {
     fn get_event_resource(&self, trace_index: usize, event_index: usize) -> Option<&String>;
 
     /// Returns the time of the given event, if the event and the trace exist, it has a time-parseable attribute, and the attribute was declared correctly on import.
-    fn get_event_time<'a>(
-        &'a self,
+    fn get_event_time(
+        &self,
         trace_index: usize,
         event_index: usize,
     ) -> Option<DateTime<FixedOffset>>;
