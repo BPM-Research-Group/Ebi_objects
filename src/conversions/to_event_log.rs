@@ -10,6 +10,7 @@ use crate::{
         event_log_python::EventLogPython,
     },
 };
+use ebi_activity_key::HasActivityKey;
 use process_mining::{OCEL, core::event_data::case_centric::EventLogClassifier};
 use std::collections::HashMap;
 
@@ -109,6 +110,16 @@ impl From<EventLogCsv> for EventLog {
         let traces = value.iter_traces().collect();
         Self {
             activity_key: value.activity_key,
+            traces,
+        }
+    }
+}
+
+impl From<&EventLogCsv> for EventLog {
+    fn from(value: &EventLogCsv) -> Self {
+        let traces = value.iter_traces().collect();
+        Self {
+            activity_key: value.activity_key().clone(),
             traces,
         }
     }
