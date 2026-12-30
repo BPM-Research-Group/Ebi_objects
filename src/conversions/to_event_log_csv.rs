@@ -52,6 +52,7 @@ impl TryFrom<EventLog> for EventLogCsv {
         event_attributes.insert(activity_attribute, ());
 
         Ok(EventLogCsv {
+            trace_id_attribute,
             activity_attribute,
             activity_key,
             attribute_key,
@@ -96,6 +97,7 @@ impl TryFrom<EventLogXes> for EventLogCsv {
 
         //create the attribute key
         let mut attribute_key = AttributeKey::default();
+        let mut trace_id_attribute = None;
 
         //transform the traces and events
         let mut traces = Vec::with_capacity(rust4pm_log.traces.len());
@@ -107,7 +109,16 @@ impl TryFrom<EventLogXes> for EventLogCsv {
             }
 
             //get trace id
-            let trace_id= attribute_to_string(old_trace.attributes.get_by_key("concept:name").ok_or_else(|| anyhow!("trace does not have a concept:name attribute, thus cannot be translated to CSV"))?.value.clone()).ok_or_else(|| anyhow!("trace has an invalid concept:name attribute, i.e. it cannot be transformed to a string"))?;
+            let trace_id= attribute_to_string(
+                old_trace.attributes
+                .get_by_key("concept:name").ok_or_else(|| anyhow!("trace does not have a concept:name attribute, thus cannot be translated to CSV"))?
+                .value.clone()
+            )
+                .ok_or_else(|| anyhow!("trace has an invalid concept:name attribute, i.e. it cannot be transformed to a string"))?;
+            trace_id_attribute = Some(attribute_key.process_attribute_value(
+                "trace_concept:name",
+                &AttributeValue::String(trace_id.clone()),
+            ));
 
             //transform events
             let mut events = Vec::with_capacity(old_trace.events.len());
@@ -120,6 +131,9 @@ impl TryFrom<EventLogXes> for EventLogCsv {
                         event.insert(attribute, attribute_value);
                     }
                 }
+
+                //add trace id
+                event.insert(trace_id_attribute.unwrap(), trace_id.clone());
 
                 events.push(event);
             }
@@ -142,6 +156,12 @@ impl TryFrom<EventLogXes> for EventLogCsv {
         let event_attributes = attribute_key.attributes().map(|a| (a, ())).collect();
 
         Ok(EventLogCsv {
+            trace_id_attribute: trace_id_attribute.unwrap_or_else(|| {
+                attribute_key.process_attribute_value(
+                    "trace_concept:name",
+                    &AttributeValue::String(String::new()),
+                )
+            }),
             activity_attribute,
             activity_key,
             attribute_key,
@@ -161,13 +181,17 @@ impl TryFrom<EventLogEventAttributes> for EventLogCsv {
     fn try_from(value: EventLogEventAttributes) -> Result<Self, Self::Error> {
         let EventLogEventAttributes {
             activity_key,
-            attribute_key,
+            mut attribute_key,
             event_attributes,
             activity_attribute,
             traces,
             resource_attribute,
             time_attribute,
         } = value;
+
+        let trace_id_attribute = attribute_key
+            .process_attribute_value("trace_id", &AttributeValue::String("0".to_string()));
+
         //transform the traces
         let mut data = Vec::with_capacity(traces.len());
         for (trace_id, (_, trace_attributes)) in traces.into_iter().enumerate() {
@@ -179,12 +203,18 @@ impl TryFrom<EventLogEventAttributes> for EventLogCsv {
 
             let mut new_events = Vec::with_capacity(trace_attributes.len());
             for event in trace_attributes {
-                new_events.push(event.into_iter().map(|(a, b)| (a, b.to_string())).collect());
+                let mut new_event = event
+                    .into_iter()
+                    .map(|(a, b)| (a, b.to_string()))
+                    .collect::<IntMap<_, _>>();
+                new_event.insert(trace_id_attribute, trace_id.to_string());
+                new_events.push(new_event);
             }
             data.push((trace_id.to_string(), new_events));
         }
 
         Ok(EventLogCsv {
+            trace_id_attribute,
             activity_attribute,
             activity_key,
             attribute_key,

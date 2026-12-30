@@ -78,6 +78,7 @@ pub const CSV_IMPORTER_PARAMETER_QUOTE_CHARACTER: ImporterParameter = ImporterPa
 
 #[derive(Clone, AttributeKey, ActivityKey)]
 pub struct EventLogCsv {
+    pub(crate) trace_id_attribute: Attribute,
     pub(crate) activity_attribute: Attribute,
     pub(crate) activity_key: ActivityKey,
     pub(crate) attribute_key: AttributeKey,
@@ -99,6 +100,10 @@ impl EventLogCsv {
                 }
             })
         });
+    }
+
+    pub fn trace_id_attribute(&self) -> Attribute {
+        self.trace_id_attribute
     }
 
     pub fn find_column(
@@ -330,6 +335,7 @@ impl Importable for EventLogCsv {
         let event_attributes = attribute_key.attributes().map(|a| (a, ())).collect();
 
         let mut result = Self {
+            trace_id_attribute,
             activity_attribute,
             activity_key: ActivityKey::default(),
             attribute_key,
