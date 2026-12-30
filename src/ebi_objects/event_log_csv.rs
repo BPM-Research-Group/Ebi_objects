@@ -4,7 +4,7 @@ use crate::{
     ebi_objects::event_log::{log_infoable_startend, log_infoable_stats},
     iterators::{parallel_trace_iterator::ParallelTraceIterator, trace_iterator::TraceIterator},
     traits::{
-        event_attributes::{EventAttributes, TimeStamp},
+        event_attributes::EventAttributes,
         importable::{ImporterParameter, ImporterParameterValues, from_string},
         start_end_activities::StartEndActivities,
     },
@@ -581,7 +581,11 @@ impl EventAttributes for EventLogCsv {
             .get(resource_attribute)
     }
 
-    fn get_event_time(&self, trace_index: usize, event_index: usize) -> Option<TimeStamp<'_>> {
+    fn get_event_time(
+        &self,
+        trace_index: usize,
+        event_index: usize,
+    ) -> Option<DateTime<FixedOffset>> {
         let time_attribute = self.time_attribute?;
         let value = self
             .traces
@@ -589,9 +593,7 @@ impl EventAttributes for EventLogCsv {
             .1
             .get(event_index)?
             .get(time_attribute)?;
-        Some(TimeStamp::Owned(
-            value.parse::<DateTime<FixedOffset>>().ok()?,
-        ))
+        value.parse::<DateTime<FixedOffset>>().ok()
     }
 }
 
