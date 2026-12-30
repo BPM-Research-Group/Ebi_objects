@@ -4,10 +4,12 @@ use crate::{
     ebi_objects::event_log::{log_infoable_startend, log_infoable_stats},
     iterators::{parallel_trace_iterator::ParallelTraceIterator, trace_iterator::TraceIterator},
     traits::{
+        event_attributes::{EventAttributes, TimeStamp},
         importable::{ImporterParameter, ImporterParameterValues, from_string},
         start_end_activities::StartEndActivities,
     },
 };
+use chrono::{DateTime, FixedOffset};
 #[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Context, Result, anyhow};
@@ -15,6 +17,7 @@ use ebi_bpmn::ebi_arithmetic::{Fraction, One};
 use ebi_derive::{ActivityKey, AttributeKey};
 use fnv::FnvBuildHasher;
 use intmap::IntMap;
+use process_mining::core::event_data::case_centric::AttributeValue;
 use std::{
     collections::{HashMap, hash_map::Entry},
     fmt,
@@ -495,6 +498,94 @@ impl IntoTraceIterator for EventLogCsv {
 
     fn par_iter_traces(&self) -> ParallelTraceIterator<'_> {
         self.into()
+    }
+}
+
+impl EventAttributes for EventLogCsv {
+    fn event_attributes(&self) -> &IntMap<Attribute, ()> {
+        &self.event_attributes
+    }
+
+    fn get_event_attributes(
+        &self,
+        trace_index: usize,
+        event_index: usize,
+    ) -> Option<IntMap<Attribute, AttributeValue>> {
+        Some(
+            self.traces
+                .get(trace_index)?
+                .1
+                .get(event_index)?
+                .iter()
+                .map(|(attribute, value)| (attribute, AttributeValue::String(value.to_string())))
+                .collect(),
+        )
+    }
+
+    fn get_event_attribute_categorical(
+        &self,
+        trace_index: usize,
+        event_index: usize,
+        attribute: Attribute,
+    ) -> Option<String> {
+        self.traces
+            .get(trace_index)?
+            .1
+            .get(event_index)?
+            .get(attribute)
+            .cloned()
+    }
+
+    fn get_event_attribute_time(
+        &self,
+        trace_index: usize,
+        event_index: usize,
+        attribute: Attribute,
+    ) -> Option<DateTime<FixedOffset>> {
+        let value = self
+            .traces
+            .get(trace_index)?
+            .1
+            .get(event_index)?
+            .get(attribute)?;
+        value.parse::<DateTime<FixedOffset>>().ok()
+    }
+
+    fn get_event_attribute_numeric(
+        &self,
+        trace_index: usize,
+        event_index: usize,
+        attribute: Attribute,
+    ) -> Option<Fraction> {
+        let value = self
+            .traces
+            .get(trace_index)?
+            .1
+            .get(event_index)?
+            .get(attribute)?;
+        value.parse::<Fraction>().ok()
+    }
+
+    fn get_event_resource(&self, trace_index: usize, event_index: usize) -> Option<&String> {
+        let resource_attribute = self.resource_attribute?;
+        self.traces
+            .get(trace_index)?
+            .1
+            .get(event_index)?
+            .get(resource_attribute)
+    }
+
+    fn get_event_time(&self, trace_index: usize, event_index: usize) -> Option<TimeStamp<'_>> {
+        let time_attribute = self.time_attribute?;
+        let value = self
+            .traces
+            .get(trace_index)?
+            .1
+            .get(event_index)?
+            .get(time_attribute)?;
+        Some(TimeStamp::Owned(
+            value.parse::<DateTime<FixedOffset>>().ok()?,
+        ))
     }
 }
 

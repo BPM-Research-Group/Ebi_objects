@@ -4,7 +4,12 @@ use ebi_bpmn::ebi_arithmetic::{
     anyhow::{Result, anyhow},
 };
 use fnv::FnvBuildHasher;
-use std::{collections::HashMap, fmt::Debug, hash::Hash, io::BufRead};
+use std::{
+    collections::HashMap,
+    fmt::{Debug, Display},
+    hash::Hash,
+    io::BufRead,
+};
 use strum_macros::Display;
 
 pub trait Importable {
@@ -196,13 +201,15 @@ impl ImporterParameterValue {
             _ => Err(anyhow!("cannot read importer parameter as bool")),
         }
     }
+}
 
-    pub fn to_string(&self) -> String {
+impl Display for ImporterParameterValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ImporterParameterValue::Boolean(b) => b.to_string(),
-            ImporterParameterValue::String(s) => s.to_string(),
-            ImporterParameterValue::Usize(s) => s.to_string(),
-            ImporterParameterValue::Fraction(f) => f.to_string(),
+            ImporterParameterValue::Boolean(b) => std::fmt::Display::fmt(b, f),
+            ImporterParameterValue::String(s) => std::fmt::Display::fmt(s, f),
+            ImporterParameterValue::Usize(s) => std::fmt::Display::fmt(s, f),
+            ImporterParameterValue::Fraction(r) => std::fmt::Display::fmt(r, f),
         }
     }
 }

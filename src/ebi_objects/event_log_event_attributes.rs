@@ -13,13 +13,12 @@ use crate::{
     traits::{
         attributes::Attributes,
         event_attribute_iterators::IntoEventAttributeIterator,
-        event_attributes::EventAttributes,
+        event_attributes::{EventAttributes, TimeStamp},
         importable::{ImporterParameter, ImporterParameterValues, from_string},
         start_end_activities::StartEndActivities,
     },
 };
 use anyhow::{Result, anyhow};
-use chrono::{DateTime, FixedOffset};
 #[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::TestActivityKey;
 use ebi_activity_key::{
@@ -328,7 +327,6 @@ impl IntoEventAttributeIterator for EventLogEventAttributes {
 }
 
 impl EventAttributes for EventLogEventAttributes {
-
     fn event_attributes(&self) -> &IntMap<Attribute, ()> {
         &self.event_attributes
     }
@@ -380,15 +378,11 @@ impl EventAttributes for EventLogEventAttributes {
             .get_attribute_numeric(attribute)
     }
 
-    fn get_event_time(
-        &self,
-        trace_index: usize,
-        event_index: usize,
-    ) -> Option<&DateTime<FixedOffset>> {
+    fn get_event_time(&self, trace_index: usize, event_index: usize) -> Option<TimeStamp<'_>> {
         let time_attribute = self.time_attribute?;
         let attributes = &self.traces.get(trace_index)?.1.get(event_index)?;
         let value = attributes.get(time_attribute)?;
-        value.try_as_date()
+        Some(TimeStamp::Ref(value.try_as_date()?))
     }
 
     fn get_event_resource(&self, trace_index: usize, event_index: usize) -> Option<&String> {
