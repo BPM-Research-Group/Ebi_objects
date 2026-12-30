@@ -3,6 +3,7 @@ use chrono::{DateTime, FixedOffset};
 use ebi_bpmn::ebi_arithmetic::Fraction;
 use intmap::IntMap;
 use process_mining::core::event_data::case_centric::AttributeValue;
+use uuid::Timestamp;
 
 pub trait EventAttributes {
     /// Returns a list of all event attributes that appear in the log.
@@ -51,6 +52,15 @@ pub trait EventAttributes {
 pub enum TimeStamp<'a> {
     Owned(DateTime<FixedOffset>),
     Ref(&'a DateTime<FixedOffset>),
+}
+
+impl<'a> Clone for TimeStamp<'a> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Owned(arg0) => Self::Owned(arg0.clone()),
+            Self::Ref(arg0) => Self::Owned((*arg0).clone()),
+        }
+    }
 }
 
 impl<'a> Into<DateTime<FixedOffset>> for TimeStamp<'a> {
