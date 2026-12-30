@@ -196,4 +196,13 @@ impl ImporterParameterValue {
             _ => Err(anyhow!("cannot read importer parameter as bool")),
         }
     }
+
+    pub fn to_string(&self) -> String {
+        match self {
+            ImporterParameterValue::Boolean(b) => b.to_string(),
+            ImporterParameterValue::String(s) => s.to_string(),
+            ImporterParameterValue::Usize(s) => s.to_string(),
+            ImporterParameterValue::Fraction(f) => f.to_string(),
+        }
+    }
 }
