@@ -52,3 +52,12 @@ pub enum TimeStamp<'a> {
     Owned(DateTime<FixedOffset>),
     Ref(&'a DateTime<FixedOffset>),
 }
+
+impl<'a> Into<DateTime<FixedOffset>> for TimeStamp<'a> {
+    fn into(self) -> DateTime<FixedOffset> {
+        match self {
+            TimeStamp::Owned(date_time) => date_time,
+            TimeStamp::Ref(date_time) => date_time.clone(),
+        }
+    }
+}
