@@ -2,8 +2,16 @@ use crate::{
     Activity, ActivityKey, Attribute, AttributeKey, EbiObject, Exportable, HasActivityKey,
     Importable, Infoable, IntoTraceIterator, NumberOfTraces, TranslateActivityKey,
     ebi_objects::event_log::{log_infoable_startend, log_infoable_stats},
-    iterators::{parallel_trace_iterator::ParallelTraceIterator, trace_iterator::TraceIterator},
+    iterators::{
+        event_attribute_iterator::{
+            CategoricalEventAttributeIterator, NumericEventAttributeIterator,
+            TimeEventAttributeIterator,
+        },
+        parallel_trace_iterator::ParallelTraceIterator,
+        trace_iterator::TraceIterator,
+    },
     traits::{
+        event_attribute_iterators::IntoEventAttributeIterator,
         event_attributes::EventAttributes,
         importable::{ImporterParameter, ImporterParameterValues, from_string},
         start_end_activities::StartEndActivities,
@@ -158,6 +166,26 @@ impl EventLogCsv {
                 .collect();
             (f)(&(trace_of_activities, trace_of_event_attributes))
         });
+    }
+
+    /// Returns the activity of the given event, or `None` if the event does not exist.
+    /// If the event does not have the required attribute, returns an [Activity] of the empty string.
+    pub fn activity(&self, trace_index: usize, event_index: usize) -> Option<Activity> {
+        self.activity_from_event_attributes(self.traces.get(trace_index)?.1.get(event_index)?)
+    }
+
+    /// Returns the activity of the given event.
+    /// If the event does not have the required attribute, returns an [Activity] of the empty string.
+    /// If that is not in the [ActivityKey], returns `None`.
+    pub fn activity_from_event_attributes(
+        &self,
+        event_attributes: &IntMap<Attribute, String>,
+    ) -> Option<Activity> {
+        let empty = String::new();
+        let activity_label = event_attributes
+            .get(self.activity_attribute)
+            .unwrap_or(&empty);
+        self.activity_key.try_label_to_activity(activity_label)
     }
 }
 
@@ -623,6 +651,43 @@ impl EventAttributes for EventLogCsv {
             .get(event_index)?
             .get(time_attribute)?;
         value.parse::<DateTime<FixedOffset>>().ok()
+    }
+}
+
+impl IntoEventAttributeIterator for EventLogCsv {
+    fn iter_categorical_attribute_and_events(
+        &self,
+        attribute: Attribute,
+    ) -> CategoricalEventAttributeIterator<'_> {
+        (self, attribute).into()
+    }
+
+    fn iter_numeric_attribute_and_events(
+        &self,
+        attribute: Attribute,
+    ) -> NumericEventAttributeIterator<'_> {
+        (self, attribute).into()
+    }
+
+    fn iter_time_attribute_and_events(
+        &self,
+        attribute: Attribute,
+    ) -> TimeEventAttributeIterator<'_> {
+        (self, attribute).into()
+    }
+
+    fn iter_time_and_events(&self) -> Option<TimeEventAttributeIterator<'_>> {
+        Some(TimeEventAttributeIterator::from((
+            self,
+            self.time_attribute?,
+        )))
+    }
+
+    fn iter_time_and_resources(&self) -> Option<CategoricalEventAttributeIterator<'_>> {
+        Some(CategoricalEventAttributeIterator::from((
+            self,
+            self.resource_attribute?,
+        )))
     }
 }
 

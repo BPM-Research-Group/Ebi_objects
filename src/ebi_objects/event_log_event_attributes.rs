@@ -358,7 +358,7 @@ impl EventAttributes for EventLogEventAttributes {
         trace_index: usize,
         event_index: usize,
         attribute: Attribute,
-    ) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    ) -> Option<DateTime<FixedOffset>> {
         self.traces
             .get(trace_index)?
             .1

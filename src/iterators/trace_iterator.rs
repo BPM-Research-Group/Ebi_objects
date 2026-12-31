@@ -41,13 +41,7 @@ impl<'a> Iterator for TraceIteratorCsv<'a> {
         let (_, trace) = self.it.next()?;
         let mut result = Vec::with_capacity(trace.len());
         for event in trace.iter() {
-            let empty = String::new();
-            let activity_label = event.get(self.log.activity_attribute).unwrap_or(&empty);
-            let activity = self
-                .log
-                .activity_key
-                .try_label_to_activity(activity_label)?;
-            result.push(activity);
+            result.push(self.log.activity_from_event_attributes(event)?);
         }
         Some(result)
     }
