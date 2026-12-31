@@ -139,6 +139,24 @@ impl EventLogCsv {
         CSV_IMPORTER_PARAMETER_QUOTE_CHARACTER,
     ];
 
+    /// Keeps those traces for which the closure returns `true`.
+    pub fn retain_traces<'a>(&'a mut self, f: Box<dyn Fn(&Vec<Activity>) -> bool + 'static>) {
+        self.traces.retain(|(_, trace_of_event_attributes)| {
+            let mut trace_of_activities = Vec::with_capacity(trace_of_event_attributes.len());
+            for event in trace_of_event_attributes.iter() {
+                let empty = String::new();
+                let activity_label = event.get(self.activity_attribute).unwrap_or(&empty);
+                let activity = self
+                    .activity_key
+                    .try_label_to_activity(activity_label)
+                    .unwrap();
+                trace_of_activities.push(activity);
+            }
+            (f)(&trace_of_activities)
+        });
+    }
+
+    /// Keeps those traces for which the closure returns `true`.
     pub fn retain_traces_attributes<'a>(
         &'a mut self,
         f: Box<dyn Fn(&(Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>)) -> bool + 'static>,
@@ -171,21 +189,23 @@ impl EventLogCsv {
     /// Returns the activity of the given event, or `None` if the event does not exist.
     /// If the event does not have the required attribute, returns an [Activity] of the empty string.
     pub fn activity(&self, trace_index: usize, event_index: usize) -> Option<Activity> {
-        self.activity_from_event_attributes(self.traces.get(trace_index)?.1.get(event_index)?)
+        Some(self.activity_from_event_attributes(self.traces.get(trace_index)?.1.get(event_index)?))
     }
 
     /// Returns the activity of the given event.
     /// If the event does not have the required attribute, returns an [Activity] of the empty string.
-    /// If that is not in the [ActivityKey], returns `None`.
+    /// Panics if that is not in the [ActivityKey].
     pub fn activity_from_event_attributes(
         &self,
         event_attributes: &IntMap<Attribute, String>,
-    ) -> Option<Activity> {
+    ) -> Activity {
         let empty = String::new();
         let activity_label = event_attributes
             .get(self.activity_attribute)
             .unwrap_or(&empty);
-        self.activity_key.try_label_to_activity(activity_label)
+        self.activity_key
+            .try_label_to_activity(activity_label)
+            .unwrap()
     }
 }
 
