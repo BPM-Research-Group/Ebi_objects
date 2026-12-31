@@ -130,6 +130,35 @@ impl EventLogCsv {
         CSV_IMPORTER_PARAMETER_SEPARATOR,
         CSV_IMPORTER_PARAMETER_QUOTE_CHARACTER,
     ];
+
+    pub fn retain_traces_attributes<'a>(
+        &'a mut self,
+        f: Box<dyn Fn(&(Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>)) -> bool + 'static>,
+    ) {
+        self.traces.retain(|(_, trace_of_event_attributes)| {
+            let mut trace_of_activities = Vec::with_capacity(trace_of_event_attributes.len());
+            for event in trace_of_event_attributes.iter() {
+                let empty = String::new();
+                let activity_label = event.get(self.activity_attribute).unwrap_or(&empty);
+                let activity = self
+                    .activity_key
+                    .try_label_to_activity(activity_label)
+                    .unwrap();
+                trace_of_activities.push(activity);
+            }
+            let trace_of_event_attributes = trace_of_event_attributes
+                .iter()
+                .map(|arr| {
+                    arr.into_iter()
+                        .map(|(attribute, value)| {
+                            (attribute, AttributeValue::String(value.clone()))
+                        })
+                        .collect()
+                })
+                .collect();
+            (f)(&(trace_of_activities, trace_of_event_attributes))
+        });
+    }
 }
 
 impl Importable for EventLogCsv {
