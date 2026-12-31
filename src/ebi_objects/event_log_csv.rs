@@ -1,13 +1,16 @@
 use crate::{
-    Activity, ActivityKey, Attribute, AttributeKey, EbiObject, Exportable, HasActivityKey,
-    Importable, Infoable, IntoTraceIterator, NumberOfTraces, TranslateActivityKey,
+    Activity, ActivityKey, Attribute, AttributeKey, EbiObject, EventLog, Exportable,
+    HasActivityKey, Importable, Infoable, IntoRefTraceIterator, IntoTraceIterator, NumberOfTraces,
+    TranslateActivityKey,
     ebi_objects::event_log::{log_infoable_startend, log_infoable_stats},
     iterators::{
         event_attribute_iterator::{
             CategoricalEventAttributeIterator, NumericEventAttributeIterator,
             TimeEventAttributeIterator,
         },
+        parallel_ref_trace_iterator::ParallelRefTraceIterator,
         parallel_trace_iterator::ParallelTraceIterator,
+        ref_trace_iterator::RefTraceIterator,
         trace_iterator::TraceIterator,
     },
     traits::{
@@ -30,6 +33,7 @@ use std::{
     collections::{HashMap, hash_map::Entry},
     fmt,
     io::{BufRead, Write},
+    sync::OnceLock,
 };
 
 pub const DEFAULT_SEPARATOR: &str = ",";
@@ -97,19 +101,10 @@ pub struct EventLogCsv {
     pub(crate) quote_character: u8,
     pub(crate) resource_attribute: Option<Attribute>,
     pub(crate) time_attribute: Option<Attribute>,
+    pub(crate) cached_event_log: OnceLock<EventLog>,
 }
 
 impl EventLogCsv {
-    pub fn create_activity_key(&mut self) {
-        self.traces.iter().for_each(|(_, trace)| {
-            trace.iter().for_each(|event| {
-                if let Some(activity) = event.get(self.activity_attribute) {
-                    self.activity_key.label_to_activity(activity);
-                }
-            })
-        });
-    }
-
     pub fn trace_id_attribute(&self) -> Attribute {
         self.trace_id_attribute
     }
@@ -138,53 +133,6 @@ impl EventLogCsv {
         CSV_IMPORTER_PARAMETER_SEPARATOR,
         CSV_IMPORTER_PARAMETER_QUOTE_CHARACTER,
     ];
-
-    /// Keeps those traces for which the closure returns `true`.
-    pub fn retain_traces<'a>(&'a mut self, f: Box<dyn Fn(&Vec<Activity>) -> bool + 'static>) {
-        self.traces.retain(|(_, trace_of_event_attributes)| {
-            let mut trace_of_activities = Vec::with_capacity(trace_of_event_attributes.len());
-            for event in trace_of_event_attributes.iter() {
-                let empty = String::new();
-                let activity_label = event.get(self.activity_attribute).unwrap_or(&empty);
-                let activity = self
-                    .activity_key
-                    .try_label_to_activity(activity_label)
-                    .unwrap();
-                trace_of_activities.push(activity);
-            }
-            (f)(&trace_of_activities)
-        });
-    }
-
-    /// Keeps those traces for which the closure returns `true`.
-    pub fn retain_traces_attributes<'a>(
-        &'a mut self,
-        f: Box<dyn Fn(&(Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>)) -> bool + 'static>,
-    ) {
-        self.traces.retain(|(_, trace_of_event_attributes)| {
-            let mut trace_of_activities = Vec::with_capacity(trace_of_event_attributes.len());
-            for event in trace_of_event_attributes.iter() {
-                let empty = String::new();
-                let activity_label = event.get(self.activity_attribute).unwrap_or(&empty);
-                let activity = self
-                    .activity_key
-                    .try_label_to_activity(activity_label)
-                    .unwrap();
-                trace_of_activities.push(activity);
-            }
-            let trace_of_event_attributes = trace_of_event_attributes
-                .iter()
-                .map(|arr| {
-                    arr.into_iter()
-                        .map(|(attribute, value)| {
-                            (attribute, AttributeValue::String(value.clone()))
-                        })
-                        .collect()
-                })
-                .collect();
-            (f)(&(trace_of_activities, trace_of_event_attributes))
-        });
-    }
 
     /// Returns the activity of the given event, or `None` if the event does not exist.
     /// If the event does not have the required attribute, returns an [Activity] of the empty string.
@@ -422,6 +370,7 @@ impl Importable for EventLogCsv {
             quote_character,
             resource_attribute,
             time_attribute,
+            cached_event_log: OnceLock::default(),
         };
 
         result.create_activity_key();
@@ -584,6 +533,22 @@ impl IntoTraceIterator for EventLogCsv {
     }
 }
 
+impl IntoRefTraceIterator for EventLogCsv {
+    /// Creates a copy of the log.
+    fn iter_traces(&'_ self) -> RefTraceIterator<'_> {
+        self.cached_event_log
+            .get_or_init(|| EventLog::from(self))
+            .iter_traces()
+    }
+
+    /// Creates a copy of the log.
+    fn par_iter_traces(&self) -> ParallelRefTraceIterator<'_> {
+        self.cached_event_log
+            .get_or_init(|| EventLog::from(self))
+            .par_iter_traces()
+    }
+}
+
 impl EventAttributes for EventLogCsv {
     fn event_attributes(&self) -> &IntMap<Attribute, ()> {
         &self.event_attributes
@@ -708,6 +673,77 @@ impl IntoEventAttributeIterator for EventLogCsv {
             self,
             self.resource_attribute?,
         )))
+    }
+}
+
+mod edit {
+    use crate::{Attribute, EventLogCsv};
+    use ebi_activity_key::Activity;
+    use intmap::IntMap;
+    use process_mining::core::event_data::case_centric::AttributeValue;
+    use std::sync::OnceLock;
+
+    impl EventLogCsv {
+        pub fn create_activity_key(&mut self) {
+            self.traces.iter().for_each(|(_, trace)| {
+                trace.iter().for_each(|event| {
+                    if let Some(activity) = event.get(self.activity_attribute) {
+                        self.activity_key.label_to_activity(activity);
+                    }
+                })
+            });
+        }
+        
+        /// Keeps those traces for which the closure returns `true`.
+        pub fn retain_traces<'a>(&'a mut self, f: Box<dyn Fn(&Vec<Activity>) -> bool + 'static>) {
+            self.traces.retain(|(_, trace_of_event_attributes)| {
+                let mut trace_of_activities = Vec::with_capacity(trace_of_event_attributes.len());
+                for event in trace_of_event_attributes.iter() {
+                    let empty = String::new();
+                    let activity_label = event.get(self.activity_attribute).unwrap_or(&empty);
+                    let activity = self
+                        .activity_key
+                        .try_label_to_activity(activity_label)
+                        .unwrap();
+                    trace_of_activities.push(activity);
+                }
+                (f)(&trace_of_activities)
+            });
+            self.cached_event_log = OnceLock::new();
+        }
+
+        /// Keeps those traces for which the closure returns `true`.
+        pub fn retain_traces_attributes<'a>(
+            &'a mut self,
+            f: Box<
+                dyn Fn(&(Vec<Activity>, Vec<IntMap<Attribute, AttributeValue>>)) -> bool + 'static,
+            >,
+        ) {
+            self.traces.retain(|(_, trace_of_event_attributes)| {
+                let mut trace_of_activities = Vec::with_capacity(trace_of_event_attributes.len());
+                for event in trace_of_event_attributes.iter() {
+                    let empty = String::new();
+                    let activity_label = event.get(self.activity_attribute).unwrap_or(&empty);
+                    let activity = self
+                        .activity_key
+                        .try_label_to_activity(activity_label)
+                        .unwrap();
+                    trace_of_activities.push(activity);
+                }
+                let trace_of_event_attributes = trace_of_event_attributes
+                    .iter()
+                    .map(|arr| {
+                        arr.into_iter()
+                            .map(|(attribute, value)| {
+                                (attribute, AttributeValue::String(value.clone()))
+                            })
+                            .collect()
+                    })
+                    .collect();
+                (f)(&(trace_of_activities, trace_of_event_attributes))
+            });
+            self.cached_event_log = OnceLock::new();
+        }
     }
 }
 

@@ -10,6 +10,7 @@ use crate::{
 use ebi_bpmn::ebi_arithmetic::anyhow::{Error, anyhow};
 use intmap::IntMap;
 use process_mining::core::event_data::case_centric::{AttributeValue, XESEditableAttribute};
+use std::sync::OnceLock;
 
 impl TryFrom<EventLog> for EventLogCsv {
     type Error = Error;
@@ -62,6 +63,7 @@ impl TryFrom<EventLog> for EventLogCsv {
             quote_character: event_log_csv::DEFAULT_QUOTE_CHARACTER.as_bytes()[0],
             resource_attribute: None,
             time_attribute: None,
+            cached_event_log: OnceLock::default(),
         })
     }
 }
@@ -171,6 +173,7 @@ impl TryFrom<EventLogXes> for EventLogCsv {
             quote_character: DEFAULT_QUOTE_CHARACTER.as_bytes()[0],
             resource_attribute,
             time_attribute,
+            cached_event_log: OnceLock::new(),
         })
     }
 }
@@ -224,6 +227,7 @@ impl TryFrom<EventLogEventAttributes> for EventLogCsv {
             quote_character: event_log_csv::DEFAULT_QUOTE_CHARACTER.as_bytes()[0],
             resource_attribute,
             time_attribute,
+            cached_event_log: OnceLock::default(),
         })
     }
 }

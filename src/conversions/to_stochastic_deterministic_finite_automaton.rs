@@ -163,7 +163,7 @@ impl From<DirectlyFollowsGraph> for StochasticDeterministicFiniteAutomaton {
 }
 
 macro_rules! log {
-    ($t: ident) => {
+    ($t: ident, $u: ident) => {
         impl From<$t> for StochasticDeterministicFiniteAutomaton {
             fn from(value: $t) -> Self {
                 log::info!("convert event log to SDFA");
@@ -177,7 +177,7 @@ macro_rules! log {
                     let mut final_states = HashMap::<_, _, FnvBuildHasher>::default();
 
                     //create automaton
-                    for trace in value.iter_traces() {
+                    for trace in $u::iter_traces(&value) {
                         let mut state = result.initial_state.unwrap();
 
                         for activity in trace {
@@ -231,10 +231,10 @@ macro_rules! from_via_log {
     };
 }
 
-log!(EventLog);
-log!(EventLogTraceAttributes);
-log!(EventLogXes);
-log!(EventLogCsv);
+log!(EventLog, IntoRefTraceIterator);
+log!(EventLogTraceAttributes, IntoRefTraceIterator);
+log!(EventLogXes, IntoTraceIterator);
+log!(EventLogCsv, IntoTraceIterator);
 from_via_log!(EventLogOcel);
 from_via_log!(EventLogPython);
 from_via_log!(CompressedEventLogXes);
