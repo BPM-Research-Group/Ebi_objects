@@ -406,6 +406,12 @@ mod iterators {
         }
     }
 
+    impl LogOfAlignments {
+        pub fn iter<'a>(&'a self) -> core::slice::Iter<'a, LTrace> {
+            self.into_iter()
+        }
+    }
+
     impl<'a> IntoIterator for &'a LTrace {
         type Item = &'a LMove;
         type IntoIter = core::slice::Iter<'a, LMove>;
@@ -419,6 +425,12 @@ mod iterators {
         type IntoIter = std::vec::IntoIter<LMove>;
         fn into_iter(self) -> Self::IntoIter {
             self.moves.into_iter()
+        }
+    }
+
+    impl LTrace {
+        pub fn iter<'a>(&'a self) -> core::slice::Iter<'a, LMove> {
+            self.into_iter()
         }
     }
 }
