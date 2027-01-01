@@ -489,6 +489,10 @@ pub struct LMove {
 }
 
 impl LMove {
+    pub fn amove(&self) -> Move {
+        self.amove
+    }
+
     pub fn activity(&self) -> Option<Activity> {
         match self.amove {
             Move::LogMove { activity }
