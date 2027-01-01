@@ -60,10 +60,6 @@ impl LogOfAlignments {
         self.traces.iter().map(|trace| trace.moves.len()).sum()
     }
 
-    pub fn iter(&self) -> core::slice::Iter<'_, LTrace> {
-        self.traces.iter()
-    }
-
     pub fn resource_key(&self) -> &ActivityKey {
         &self.resource_key
     }
@@ -388,6 +384,29 @@ mod export {
     }
 }
 
+mod iterators {
+    use crate::{
+        LogOfAlignments,
+        ebi_objects::log_of_alignments::{LMove, LTrace},
+    };
+
+    impl<'a> IntoIterator for &'a LogOfAlignments {
+        type Item = &'a LTrace;
+        type IntoIter = core::slice::Iter<'a, LTrace>;
+        fn into_iter(self) -> Self::IntoIter {
+            self.traces.iter()
+        }
+    }
+
+    impl<'a> IntoIterator for &'a LTrace {
+        type Item = &'a LMove;
+        type IntoIter = core::slice::Iter<'a, LMove>;
+        fn into_iter(self) -> Self::IntoIter {
+            self.moves.iter()
+        }
+    }
+}
+
 impl TranslateActivityKey for LogOfAlignments {
     fn translate_using_activity_key(&mut self, to_activity_key: &mut ActivityKey) {
         let translator = ActivityKeyTranslator::new(&self.activity_key, to_activity_key);
@@ -413,6 +432,24 @@ impl TranslateActivityKey for LogOfAlignments {
 pub struct LTrace {
     moves: Vec<LMove>,
     trace_attributes: Attributes,
+}
+
+impl LTrace {
+    pub fn len(&self) -> usize {
+        self.moves.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.moves.is_empty()
+    }
+
+    pub fn get(&self, index: usize) -> Option<&LMove> {
+        self.moves.get(index)
+    }
+
+    pub fn trace_attributes(&self) -> &Attributes {
+        &self.trace_attributes
+    }
 }
 
 #[derive(Clone, Debug)]
