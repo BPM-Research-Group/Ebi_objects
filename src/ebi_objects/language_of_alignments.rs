@@ -85,6 +85,7 @@ impl Exportable for LanguageOfAlignments {
     fn export_from_object(object: EbiObject, f: &mut dyn std::io::Write) -> Result<()> {
         match object {
             EbiObject::LanguageOfAlignments(alignments) => alignments.export(f),
+            EbiObject::LogOfAlignments(sali) => Into::<Self>::into(sali).export(f),
             EbiObject::StochasticLanguageOfAlignments(sali) => Into::<Self>::into(sali).export(f),
             _ => Err(anyhow!("Cannot export as language of alignments.")),
         }

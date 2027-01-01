@@ -85,6 +85,7 @@ impl Exportable for StochasticLanguageOfAlignments {
     fn export_from_object(object: EbiObject, f: &mut dyn std::io::Write) -> Result<()> {
         match object {
             EbiObject::StochasticLanguageOfAlignments(alignments) => alignments.export(f),
+            EbiObject::LogOfAlignments(sali) => Into::<Self>::into(sali).export(f),
             _ => Err(anyhow!(
                 "cannot export {} {} as a stochastic language of alignments",
                 object.get_type().get_article(),
