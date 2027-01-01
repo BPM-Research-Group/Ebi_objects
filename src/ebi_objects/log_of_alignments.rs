@@ -73,6 +73,10 @@ impl LogOfAlignments {
     pub fn resource_key(&self) -> &ActivityKey {
         &self.resource_key
     }
+
+    pub fn resource_key_mut(&mut self) -> &mut ActivityKey {
+        &mut self.resource_key
+    }
 }
 
 impl Importable for LogOfAlignments {
