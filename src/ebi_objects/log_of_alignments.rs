@@ -11,7 +11,7 @@ use ebi_activity_key::{Activity, ActivityKey, ActivityKeyTranslator, TranslateAc
 #[cfg(any(test, doctest, feature = "testactivities"))]
 use ebi_activity_key::{HasActivityKey, TestActivityKey};
 use ebi_bpmn::ebi_arithmetic::anyhow::Result;
-use ebi_derive::ActivityKey;
+use ebi_derive::{ActivityKey, AttributeKey};
 use serde_json::Value;
 use std::io::BufRead;
 
@@ -25,7 +25,7 @@ pub const JSON_KEY_RESOURCE: &str = "resource";
 pub const JSON_KEY_EVENT_ATTRIBUTES: &str = "event_attributes";
 pub const JSON_KEY_TRACE_ATTRIBUTES: &str = "trace_attributes";
 
-#[derive(Clone, ActivityKey)]
+#[derive(Clone, ActivityKey, AttributeKey)]
 pub struct LogOfAlignments {
     activity_key: ActivityKey,
     resource_key: ActivityKey,
@@ -62,6 +62,10 @@ impl LogOfAlignments {
 
     pub fn iter(&self) -> core::slice::Iter<'_, LTrace> {
         self.traces.iter()
+    }
+
+    pub fn resource_key(&self) -> &ActivityKey {
+        &self.resource_key
     }
 }
 
@@ -420,7 +424,7 @@ pub struct LMove {
 }
 
 impl LMove {
-    fn activity(&self) -> Option<Activity> {
+    pub fn activity(&self) -> Option<Activity> {
         match self.amove {
             Move::LogMove { activity }
             | Move::ModelMove { activity, .. }
@@ -429,13 +433,21 @@ impl LMove {
         }
     }
 
-    fn transition(&self) -> Option<usize> {
+    pub fn transition(&self) -> Option<usize> {
         match self.amove {
             Move::LogMove { .. } => None,
             Move::ModelMove { transition, .. }
             | Move::SynchronousMove { transition, .. }
             | Move::SilentMove { transition } => Some(transition),
         }
+    }
+
+    pub fn time(&self) -> Option<DateTime<FixedOffset>> {
+        self.time
+    }
+
+    pub fn resource(&self) -> Option<Activity> {
+        self.resource
     }
 }
 
