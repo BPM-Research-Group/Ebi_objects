@@ -157,6 +157,9 @@ impl Exportable for LolaNet {
             EbiObject::LanguageOfAlignments(_) => {
                 Err(anyhow!("Cannot export language of alignments as Lolanet."))
             }
+            EbiObject::LogOfAlignments(_) => {
+                Err(anyhow!("Cannot export log of alignments as Lolanet."))
+            }
             EbiObject::StochasticLanguageOfAlignments(_) => Err(anyhow!(
                 "Cannot export stochastic language of alignments as Lolanet."
             )),

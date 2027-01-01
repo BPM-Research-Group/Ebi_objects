@@ -58,6 +58,9 @@ impl Exportable for ScalableVectorGraphics {
             EbiObject::LanguageOfAlignments(_) => {
                 Err(anyhow!("cannot export language of alignments as SVG"))
             }
+            EbiObject::LogOfAlignments(_) => {
+                Err(anyhow!("cannot export language of alignments as SVG"))
+            }
             EbiObject::ProcessTree(object) => object.to_svg()?.export(f),
             EbiObject::PartiallyOrderedWorkflowLanguage(object) => object.to_svg()?.export(f),
             EbiObject::StochasticDeterministicFiniteAutomaton(object) => object.to_svg()?.export(f),

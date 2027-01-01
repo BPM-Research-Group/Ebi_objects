@@ -55,6 +55,7 @@ impl Exportable for PortableNetworkGraphics {
             EbiObject::LanguageOfAlignments(_) => {
                 Err(anyhow!("cannot export language of alignments as PNG"))
             }
+            EbiObject::LogOfAlignments(_) => Err(anyhow!("cannot export log of alignments as PNG")),
             EbiObject::ProcessTree(object) => object.to_png()?.export(f),
             EbiObject::StochasticDeterministicFiniteAutomaton(object) => object.to_png()?.export(f),
             EbiObject::StochasticNondeterministicFiniteAutomaton(object) => {

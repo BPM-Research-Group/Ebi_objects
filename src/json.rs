@@ -4,6 +4,12 @@ use ebi_bpmn::ebi_arithmetic::Fraction;
 use ebi_bpmn::ebi_arithmetic::anyhow::{Result, anyhow};
 use serde_json::{Map, Value};
 
+pub trait ToJson {
+    type T;
+
+    fn to_json(&self, maps: &Self::T) -> Value;
+}
+
 pub fn read_field_bool(json: &Value, field: &str) -> Result<bool> {
     match &json[field] {
         Value::Null => Err(anyhow!("field not found")),

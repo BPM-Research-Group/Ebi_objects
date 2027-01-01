@@ -9,6 +9,8 @@ pub enum EbiObjectType {
     StochasticBusinessProcessModelAndNotation,
     #[strum(serialize = "language of alignments")]
     LanguageOfAlignments,
+    #[strum(serialize = "log of alignments")]
+    LogOfAlignments,
     #[strum(serialize = "stochastic language of alignments")]
     StochasticLanguageOfAlignments,
     #[strum(serialize = "stochastic deterministic finite automaton")]
@@ -87,7 +89,8 @@ impl EbiObjectType {
             EbiObjectType::FiniteStochasticPartiallyOrderedLanguage => "a",
             EbiObjectType::DirectlyFollowsModel => "a",
             EbiObjectType::StochasticDirectlyFollowsModel => "a",
-            EbiObjectType::LanguageOfAlignments => "",
+            EbiObjectType::LanguageOfAlignments => "a",
+            EbiObjectType::LogOfAlignments => "a",
             EbiObjectType::StochasticLanguageOfAlignments => "an",
             EbiObjectType::DeterministicFiniteAutomaton => "a",
             EbiObjectType::ProcessTree => "a",

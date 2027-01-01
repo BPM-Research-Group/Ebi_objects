@@ -316,7 +316,7 @@ impl Infoable for LanguageOfAlignments {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Ord, PartialOrd, Clone, EnumIs)]
+#[derive(Debug, PartialEq, Eq, Ord, PartialOrd, Copy, Clone, EnumIs)]
 pub enum Move {
     LogMove {
         activity: Activity,

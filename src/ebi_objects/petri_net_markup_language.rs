@@ -163,6 +163,9 @@ impl Exportable for PetriNetMarkupLanguage {
             EbiObject::LanguageOfAlignments(_) => {
                 Err(anyhow!("Cannot export language of alignments as PNML."))
             }
+            EbiObject::LogOfAlignments(_) => {
+                Err(anyhow!("Cannot export log of alignments as PNML."))
+            }
             EbiObject::StochasticLanguageOfAlignments(_) => Err(anyhow!(
                 "Cannot export stochastic language of alignments as PNML."
             )),

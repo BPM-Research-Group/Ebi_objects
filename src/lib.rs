@@ -22,6 +22,7 @@
 pub mod attribute_key {
     pub mod attribute;
     pub mod attribute_key_struct;
+    pub mod attributes;
     pub mod data_type;
     pub mod has_attribute_key;
 }
@@ -90,6 +91,7 @@ pub mod ebi_objects {
     pub mod finite_stochastic_partially_ordered_language;
     pub mod labelled_petri_net;
     pub mod language_of_alignments;
+    pub mod log_of_alignments;
     pub mod lola_net;
     pub mod nondeterministic_finite_automaton;
     pub mod partially_ordered_workflow_language;
@@ -147,6 +149,7 @@ pub mod tests;
 
 pub use crate::attribute_key::attribute::Attribute;
 pub use crate::attribute_key::attribute_key_struct::AttributeKey;
+pub use crate::attribute_key::attributes::Attributes;
 pub use crate::attribute_key::data_type::DataType;
 pub use crate::constants::ebi_object::EbiObject;
 pub use crate::constants::ebi_object_type::EbiObjectType;
@@ -191,6 +194,7 @@ pub use ebi_objects::labelled_petri_net::TransitionIndex;
 pub use ebi_objects::labelled_petri_net::semantics::marking::{LPNMarking, Marking};
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
 pub use ebi_objects::language_of_alignments::Move;
+pub use ebi_objects::log_of_alignments::LogOfAlignments;
 pub use ebi_objects::lola_net::LolaNet;
 pub use ebi_objects::nondeterministic_finite_automaton::NondeterministicFiniteAutomaton;
 pub use ebi_objects::partially_ordered_workflow_language::{

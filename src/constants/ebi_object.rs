@@ -1,5 +1,5 @@
 use crate::{
-    BusinessProcessModelAndNotation, EventLogPython, EventLogTraceAttributes,
+    BusinessProcessModelAndNotation, EventLogPython, EventLogTraceAttributes, LogOfAlignments,
     NondeterministicFiniteAutomaton, PortableDocumentFormat, PortableNetworkGraphics, ProcessTree,
     StochasticNondeterministicFiniteAutomaton,
     constants::ebi_object_type::EbiObjectType,
@@ -47,6 +47,7 @@ pub enum EbiObject {
     FiniteStochasticPartiallyOrderedLanguage(FiniteStochasticPartiallyOrderedLanguage),
     LabelledPetriNet(LabelledPetriNet),
     LanguageOfAlignments(LanguageOfAlignments),
+    LogOfAlignments(LogOfAlignments),
     NondeterministicFiniteAutomaton(NondeterministicFiniteAutomaton),
     PartiallyOrderedWorkflowLanguage(PartiallyOrderedWorkflowLanguage),
     PortableDocumentFormat(PortableDocumentFormat),
@@ -99,6 +100,8 @@ impl EbiObject {
                 EbiObjectType::StochasticDirectlyFollowsModel
             }
             EbiObject::LanguageOfAlignments(_) => EbiObjectType::LanguageOfAlignments,
+            EbiObject::LogOfAlignments(_) => EbiObjectType::LogOfAlignments,
+
             EbiObject::StochasticLanguageOfAlignments(_) => {
                 EbiObjectType::StochasticLanguageOfAlignments
             }
@@ -142,6 +145,7 @@ impl Display for EbiObject {
             EbiObject::DirectlyFollowsModel(o) => write!(f, "{}", o),
             EbiObject::StochasticDirectlyFollowsModel(o) => write!(f, "{}", o),
             EbiObject::LanguageOfAlignments(o) => write!(f, "{}", o),
+            EbiObject::LogOfAlignments(o) => write!(f, "{}", o),
             EbiObject::StochasticLanguageOfAlignments(o) => write!(f, "{}", o),
             EbiObject::DeterministicFiniteAutomaton(o) => write!(f, "{}", o),
             EbiObject::ProcessTree(o) => write!(f, "{}", o),
@@ -179,6 +183,7 @@ impl Infoable for EbiObject {
             EbiObject::DirectlyFollowsModel(o) => o.info(f),
             EbiObject::StochasticDirectlyFollowsModel(o) => o.info(f),
             EbiObject::LanguageOfAlignments(o) => o.info(f),
+            EbiObject::LogOfAlignments(o) => o.info(f),
             EbiObject::StochasticLanguageOfAlignments(o) => o.info(f),
             EbiObject::DeterministicFiniteAutomaton(o) => o.info(f),
             EbiObject::ProcessTree(o) => o.info(f),
@@ -217,6 +222,7 @@ impl TestActivityKey for EbiObject {
             EbiObject::DirectlyFollowsModel(o) => o.test_activity_key(),
             EbiObject::StochasticDirectlyFollowsModel(o) => o.test_activity_key(),
             EbiObject::LanguageOfAlignments(o) => o.test_activity_key(),
+            EbiObject::LogOfAlignments(o) => o.test_activity_key(),
             EbiObject::StochasticLanguageOfAlignments(o) => o.test_activity_key(),
             EbiObject::DeterministicFiniteAutomaton(o) => o.test_activity_key(),
             EbiObject::ProcessTree(o) => o.test_activity_key(),

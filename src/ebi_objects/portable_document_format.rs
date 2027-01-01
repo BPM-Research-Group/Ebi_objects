@@ -56,6 +56,7 @@ impl Exportable for PortableDocumentFormat {
             EbiObject::LanguageOfAlignments(_) => {
                 Err(anyhow!("cannot export language of alignments as PDF"))
             }
+            EbiObject::LogOfAlignments(_) => Err(anyhow!("cannot export log of alignments as PDF")),
             EbiObject::ProcessTree(object) => object.to_pdf()?.export(f),
             EbiObject::StochasticDeterministicFiniteAutomaton(object) => object.to_pdf()?.export(f),
             EbiObject::StochasticNondeterministicFiniteAutomaton(object) => {
