@@ -29,6 +29,14 @@ impl LanguageOfAlignments {
         }
     }
 
+    pub fn len(&self) -> usize {
+        self.alignments.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.alignments.is_empty()
+    }
+
     pub fn push(&mut self, alignment: Vec<Move>) {
         self.alignments.push(alignment);
     }
