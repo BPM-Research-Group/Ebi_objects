@@ -390,6 +390,14 @@ mod iterators {
         ebi_objects::log_of_alignments::{LMove, LTrace},
     };
 
+    impl IntoIterator for LogOfAlignments {
+        type Item = LTrace;
+        type IntoIter = std::vec::IntoIter<LTrace>;
+        fn into_iter(self) -> Self::IntoIter {
+            self.traces.into_iter()
+        }
+    }
+
     impl<'a> IntoIterator for &'a LogOfAlignments {
         type Item = &'a LTrace;
         type IntoIter = core::slice::Iter<'a, LTrace>;
@@ -403,6 +411,14 @@ mod iterators {
         type IntoIter = core::slice::Iter<'a, LMove>;
         fn into_iter(self) -> Self::IntoIter {
             self.moves.iter()
+        }
+    }
+
+    impl IntoIterator for LTrace {
+        type Item = LMove;
+        type IntoIter = std::vec::IntoIter<LMove>;
+        fn into_iter(self) -> Self::IntoIter {
+            self.moves.into_iter()
         }
     }
 }
