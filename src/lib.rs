@@ -63,6 +63,7 @@ pub mod conversions {
     pub mod to_stochastic_deterministic_finite_automaton;
     pub mod to_stochastic_directly_follows_model;
     pub mod to_stochastic_labelled_petri_net;
+    pub mod to_stochastic_language_of_alignments;
     pub mod to_stochastic_nondeterministic_finite_automaton;
     pub mod to_stochastic_process_tree;
 }

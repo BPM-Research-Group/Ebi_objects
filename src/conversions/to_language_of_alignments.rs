@@ -1,6 +1,9 @@
-use crate::ebi_objects::{
-    language_of_alignments::LanguageOfAlignments,
-    stochastic_language_of_alignments::StochasticLanguageOfAlignments,
+use crate::{
+    LogOfAlignments,
+    ebi_objects::{
+        language_of_alignments::LanguageOfAlignments,
+        stochastic_language_of_alignments::StochasticLanguageOfAlignments,
+    },
 };
 
 impl From<StochasticLanguageOfAlignments> for LanguageOfAlignments {
@@ -9,6 +12,19 @@ impl From<StochasticLanguageOfAlignments> for LanguageOfAlignments {
         Self {
             activity_key: value.activity_key,
             alignments: value.alignments,
+        }
+    }
+}
+
+impl From<LogOfAlignments> for LanguageOfAlignments {
+    fn from(value: LogOfAlignments) -> Self {
+        let (activity_key, _, _, ltraces) = value.take();
+        Self {
+            activity_key,
+            alignments: ltraces
+                .into_iter()
+                .map(|ltrace| ltrace.into_iter().map(|lmove| lmove.amove()).collect())
+                .collect(),
         }
     }
 }

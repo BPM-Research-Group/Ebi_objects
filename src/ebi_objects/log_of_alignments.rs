@@ -48,6 +48,16 @@ impl LogOfAlignments {
         }
     }
 
+    /// Deconstructs the log into an [ActivityKey], key of resources, [AttributeKey] and traces.
+    pub fn take(self) -> (ActivityKey, ActivityKey, AttributeKey, Vec<LTrace>) {
+        (
+            self.activity_key,
+            self.resource_key,
+            self.attribute_key,
+            self.traces,
+        )
+    }
+
     pub fn len(&self) -> usize {
         self.traces.len()
     }
@@ -109,12 +119,12 @@ impl Importable for LogOfAlignments {
 
         for (trace_i, json_trace) in json_traces.iter().enumerate() {
             //moves
-            let json_amoves = json::read_field_list(&json_trace, JSON_KEY_AMOVES)
+            let json_amoves = json::read_field_list(json_trace, JSON_KEY_AMOVES)
                 .with_context(|| anyhow!("Could not read list of moves for trace {trace_i}."))?;
 
             let mut moves = Vec::with_capacity(json_amoves.len());
 
-            for (move_i, json_move) in json_amoves.into_iter().enumerate() {
+            for (move_i, json_move) in json_amoves.iter().enumerate() {
                 //activity
                 let activity = json::read_field_string_or_null(json_trace, "activity")
                     .with_context(|| {
@@ -308,7 +318,7 @@ mod export {
             //trace attributes
             json_trace.insert(
                 JSON_KEY_EVENT_ATTRIBUTES.to_string(),
-                self.trace_attributes.to_json(&attribute_key),
+                self.trace_attributes.to_json(attribute_key),
             );
 
             Value::Object(json_trace)
