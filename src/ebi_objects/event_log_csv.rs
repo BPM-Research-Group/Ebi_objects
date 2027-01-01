@@ -693,7 +693,7 @@ mod edit {
                 })
             });
         }
-        
+
         /// Keeps those traces for which the closure returns `true`.
         pub fn retain_traces<'a>(&'a mut self, f: Box<dyn Fn(&Vec<Activity>) -> bool + 'static>) {
             self.traces.retain(|(_, trace_of_event_attributes)| {
