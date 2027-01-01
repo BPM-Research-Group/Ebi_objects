@@ -99,8 +99,6 @@ pub mod ebi_objects {
     pub mod petri_net_markup_language;
     pub mod portable_document_format;
     pub mod portable_network_graphics;
-
-    /// A process tree is a block-structured process model.
     pub mod process_tree;
     pub mod process_tree_markup_language;
     pub mod scalable_vector_graphics;
@@ -195,7 +193,7 @@ pub use ebi_objects::labelled_petri_net::TransitionIndex;
 pub use ebi_objects::labelled_petri_net::semantics::marking::{LPNMarking, Marking};
 pub use ebi_objects::language_of_alignments::LanguageOfAlignments;
 pub use ebi_objects::language_of_alignments::Move;
-pub use ebi_objects::log_of_alignments::LogOfAlignments;
+pub use ebi_objects::log_of_alignments::{LMove, LTrace, LogOfAlignments};
 pub use ebi_objects::lola_net::LolaNet;
 pub use ebi_objects::nondeterministic_finite_automaton::NondeterministicFiniteAutomaton;
 pub use ebi_objects::partially_ordered_workflow_language::{

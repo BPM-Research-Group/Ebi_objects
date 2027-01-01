@@ -490,6 +490,15 @@ impl LTrace {
     }
 }
 
+impl From<(Vec<LMove>, Attributes)> for LTrace {
+    fn from(value: (Vec<LMove>, Attributes)) -> Self {
+        Self {
+            moves: value.0,
+            trace_attributes: value.1,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct LMove {
     amove: Move,
@@ -527,6 +536,31 @@ impl LMove {
 
     pub fn resource(&self) -> Option<Activity> {
         self.resource
+    }
+}
+
+impl
+    From<(
+        Move,
+        Attributes,
+        Option<Activity>,
+        Option<DateTime<FixedOffset>>,
+    )> for LMove
+{
+    fn from(
+        value: (
+            Move,
+            Attributes,
+            Option<Activity>,
+            Option<DateTime<FixedOffset>>,
+        ),
+    ) -> Self {
+        Self {
+            amove: value.0,
+            resource: value.2,
+            time: value.3,
+            event_attributes: value.1,
+        }
     }
 }
 
