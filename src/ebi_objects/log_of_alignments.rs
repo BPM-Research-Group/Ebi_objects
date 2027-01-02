@@ -77,6 +77,10 @@ impl LogOfAlignments {
     pub fn resource_key_mut(&mut self) -> &mut ActivityKey {
         &mut self.resource_key
     }
+
+    pub fn get(&self, trace_index: usize) -> Option<&LTrace> {
+        self.traces.get(trace_index)
+    }
 }
 
 impl Importable for LogOfAlignments {
